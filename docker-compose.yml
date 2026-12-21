@@ -1,17 +1,20 @@
-# docker compose run --rm pipeline     # real data: ingest, dbt, lifecycle, forecast
-# docker compose up api mlflow         # API on :8000, MLflow UI on :5000
+# docker compose --profile pipeline run --rm pipeline   # real data -> data/serving bundle
+# docker compose up api mlflow                         # API on :8000 (serving data/serving), MLflow UI on :5000
 services:
   pipeline:
-    build: {context: ., dockerfile: docker/Dockerfile}
+    build: {context: ., dockerfile: docker/pipeline.Dockerfile}
     command: ["bikedemand", "run", "--results", "/data/results"]
     volumes: ["./data:/data"]
     profiles: [pipeline]
   api:
-    build: {context: ., dockerfile: docker/Dockerfile}
+    build:
+      context: .
+      dockerfile: docker/serve.Dockerfile
+      additional_contexts:
+        bundle: ./data/serving
     ports: ["8000:8000"]
-    volumes: ["./data:/data"]
   mlflow:
-    build: {context: ., dockerfile: docker/Dockerfile}
+    build: {context: ., dockerfile: docker/pipeline.Dockerfile}
     command: ["mlflow", "ui", "--backend-store-uri", "sqlite:////data/mlflow.db", "--host", "0.0.0.0", "--port", "5000"]
     ports: ["5000:5000"]
     volumes: ["./data:/data"]
