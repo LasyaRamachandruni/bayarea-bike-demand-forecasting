@@ -1,0 +1,34 @@
+name: bikedemand
+version: "1.0"
+config-version: 2
+profile: bikedemand
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+flags:
+  send_anonymous_usage_stats: false
+
+vars:
+  # Folder holding bronze/ (set by the CLI to <BIKEDEMAND_HOME>/lake)
+  lake: "{{ env_var('BIKEDEMAND_LAKE', '../data/lake') }}"
+  # Bay Area bounding box: rows outside it are quarantined
+  min_lat: 36.9
+  max_lat: 38.4
+  min_lng: -123.1
+  max_lng: -121.5
+  # A station only counts as active for the hours between its first and last trip
+  max_trip_hours: 24
+
+models:
+  bikedemand:
+    staging:
+      +materialized: view
+      +schema: staging
+    silver:
+      +materialized: table
+      +schema: silver
+    gold:
+      +materialized: table
+      +schema: gold

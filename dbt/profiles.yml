@@ -1,0 +1,7 @@
+bikedemand:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('BIKEDEMAND_WAREHOUSE', '../data/warehouse.duckdb') }}"
+      threads: 2

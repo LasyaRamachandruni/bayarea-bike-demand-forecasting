@@ -1,0 +1,55 @@
+version: 2
+
+models:
+  - name: trips
+    description: Valid, de-duplicated trips.
+    columns:
+      - name: ride_id
+        data_tests: [unique, not_null]
+      - name: started_at
+        data_tests: [not_null]
+      - name: duration_s
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 1
+                max_value: 86400
+
+  - name: trips_quarantine
+    description: Rows kept out of silver, with the rules each one broke.
+    columns:
+      - name: rules_broken
+        data_tests: [not_null]
+
+  - name: dim_station
+    description: Station history, one row per station and version.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [station_id, version]
+    columns:
+      - name: station_id
+        data_tests: [not_null]
+
+  - name: stations
+    columns:
+      - name: station_id
+        data_tests: [unique, not_null]
+      - name: region
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [san_francisco, east_bay, san_jose]
+
+  - name: station_hour
+    description: Departures and arrivals per station and hour, zero-filled.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [station_id, hour]
+    columns:
+      - name: departures
+        data_tests: [not_null]
+      - name: arrivals
+        data_tests: [not_null]
