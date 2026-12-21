@@ -1,9 +1,10 @@
 name: Pipeline on real data
 
-# The full run on real Bay Wheels trips and Open-Meteo weather: ingest, dbt
-# build, the monthly model lifecycle for the last months, a batch forecast,
-# then a call to the API. Runs monthly, after Lyft publishes the previous
-# month, and on demand.
+# The monthly production run, on real Bay Wheels trips and Open-Meteo weather:
+#   ingest -> dbt build and data tests -> model lifecycle (monitor, challenge, gate)
+#   -> serving bundle -> API image with the bundle baked in -> load test -> publish to GHCR.
+# It opens a GitHub issue when the run fails, or when monitoring says the champion needs attention.
+# Runs on the 6th of each month (after Lyft publishes the previous month) and on demand.
 on:
   workflow_dispatch:
     inputs:
@@ -16,27 +17,38 @@ on:
       train_months:
         description: months of history each model trains on
         default: "12"
+      publish:
+        description: push the API image to GHCR
+        type: boolean
+        default: true
   schedule:
     - cron: "17 14 6 * *" # 6th of each month, 14:17 UTC
+
+concurrency:
+  group: pipeline # never two production runs at once
+  cancel-in-progress: false
 
 jobs:
   run:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write # to publish results to the pipeline-results branch
     timeout-minutes: 120
+    permissions:
+      contents: write # results branch
+      packages: write # GHCR
+      issues: write   # alerts
     env:
       BIKEDEMAND_HOME: ${{ github.workspace }}/data
       MONTHS: ${{ inputs.months || '16' }}
       LAST: ${{ inputs.last || '3' }}
       TRAIN_MONTHS: ${{ inputs.train_months || '12' }}
+      IMAGE: ghcr.io/${{ github.repository_owner }}/bayarea-bike-demand-api
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -e .
+      - run: pip install -r requirements/dev.lock && pip install --no-deps -e .
       - name: Reuse months landed by earlier runs (the manifest skips files whose ETag hasn't changed)
         uses: actions/cache@v4
         with:
@@ -45,32 +57,105 @@ jobs:
             data/lake/bronze/trips
           key: bronze-${{ github.run_id }}
           restore-keys: bronze-
+
       - name: Run the pipeline
         run: bikedemand run --months "$MONTHS" --last "$LAST" --train-months "$TRAIN_MONTHS" --results results 2>&1 | tee results-run.log
-      - name: Call the API on the champion models
+
+      - name: Build the API image with the new bundle
+        id: image
         run: |
-          uvicorn bikedemand.api:app --port 8000 & sleep 15
-          curl -sf "localhost:8000/models" | tee results/api_models.json; echo
-          curl -sf "localhost:8000/at-risk?region=san_francisco&limit=5" | tee results/api_at_risk_sf.json; echo
+          day=$(python -c "import json; print(json.load(open('data/serving/manifest.json'))['data_last_day'])")
+          tag="data-${day}-${GITHUB_SHA::7}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          docker build -f docker/serve.Dockerfile --build-context bundle=data/serving \
+            --label org.opencontainers.image.source="https://github.com/${{ github.repository }}" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            --label org.opencontainers.image.description="Bay Wheels day-ahead demand API, data through $day" \
+            -t "$IMAGE:$tag" -t "$IMAGE:latest" .
+          docker image ls "$IMAGE:$tag" --format '{{.Repository}}:{{.Tag}} {{.Size}}'
+
+      - name: Run the image and call the API
+        run: |
+          docker run -d --name api -p 8000:8000 "$IMAGE:${{ steps.image.outputs.tag }}"
+          for i in $(seq 30); do curl -sf localhost:8000/readyz >/dev/null && break; sleep 1; done
+          curl -sf localhost:8000/readyz | tee results/api_readyz.json; echo
+          curl -sf localhost:8000/v1/model > results/api_model.json
+          curl -sf "localhost:8000/v1/at-risk?region=san_francisco&limit=5" | tee results/api_at_risk_sf.json; echo
           busiest=$(python -c "import json; print(json.load(open('results/lifecycle.json'))['chart_station']['station_id'])")
-          curl -sf "localhost:8000/forecast/$busiest" > results/api_forecast_busiest.json
-          python -c "import json; d = json.load(open('results/api_forecast_busiest.json')); print(d['station_id'], d['day'], d['total'])"
+          curl -sf "localhost:8000/v1/forecast/$busiest" > results/api_forecast_busiest.json
+          python -c "import json; d = json.load(open('results/api_forecast_busiest.json')); print(d['station_id'], d['day'], d['total_departures'], d['total_arrivals'])"
+
+      - name: Load test the image (100 req/s for 60 s; any error fails the run)
+        run: |
+          python scripts/loadtest.py --url http://localhost:8000 --rate 100 --duration 60 --out results/load_test.json
+          python -c "import json,sys; d=json.load(open('results/load_test.json')); print(d['all'], d['achieved_rate']); sys.exit(d['errors'] > 0)"
+          docker stats --no-stream --format '{{.Name}} cpu {{.CPUPerc}} mem {{.MemUsage}}' api | tee results/api_resources.txt
+
+      - name: Publish the image to GHCR
+        if: github.event_name == 'schedule' || inputs.publish
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:${{ steps.image.outputs.tag }}"
+          docker push "$IMAGE:latest"
+          echo "published $IMAGE:${{ steps.image.outputs.tag }}" | tee results/image.txt
+
+      - name: Open an issue if monitoring flags the champion
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          msg=$(python - <<'EOF'
+          import json
+          d = json.load(open("results/lifecycle.json"))
+          latest = max(r["month"] for r in d["lifecycle"])
+          lines = []
+          for r in d["lifecycle"]:
+              m = r.get("monitoring") or {}
+              if r["month"] == latest and m.get("retrain_flag"):
+                  lines.append(f"- **{r['target']}** {latest}: champion v{m['champion_version']} WAPE {r['champion']['wape']:.3f} "
+                               f"({m['champion_wape_vs_own_test']:.2f}x its own test error), drifted features: "
+                               f"{', '.join(m['drifted_features']) or 'none'}; gate: {r['reason']}")
+          print("\n".join(lines))
+          EOF
+          )
+          if [ -n "$msg" ]; then
+            gh issue create --title "Monitoring: champion flagged on the latest month" --label monitoring \
+              --body "$(printf 'Run %s flagged the champion.\n\n%s\n\nSee docs/runbook.md, "Monitoring flagged the champion".' \
+                "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "$msg")" \
+              || gh issue create --title "Monitoring: champion flagged on the latest month" \
+                   --body "Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID flagged the champion. $msg"
+          else
+            echo "monitoring: nothing flagged"
+          fi
+
       - name: Summary
         if: always()
         run: |
-          cp results-run.log results/ || true
-          cat results/summary.md >> "$GITHUB_STEP_SUMMARY" || true
-          python -c "import json; d = json.load(open('results/lifecycle.json')); print(json.dumps({'data': d['data'], 'timings': d.get('timings')}))" || true
+          cp results-run.log results/ 2>/dev/null || true
+          cat results/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          if [ -f results/load_test.json ]; then
+            python -c "import json; d=json.load(open('results/load_test.json')); print(f\"\n**Load test:** {d['achieved_rate']} req/s, p50 {d['all']['p50_ms']} ms, p99 {d['all']['p99_ms']} ms, {d['errors']} errors\")" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Publish results to the pipeline-results branch
         if: success()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp data/serving/manifest.json results/bundle_manifest.json
           git checkout --orphan pipeline-results
           git rm -rq --cached .
           git add -f results/
           git commit -qm "Pipeline results, run ${{ github.run_id }}"
           git push -f origin pipeline-results
+
+      - name: Open an issue if the run failed
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue create --title "Pipeline failed: $(date -u +%Y-%m-%d)" \
+            --body "Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID failed. The last good image is still serving. See docs/runbook.md."
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -79,7 +164,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mlflow
+          name: mlflow-and-bundle
           path: |
             data/mlflow.db
             data/mlruns/
+            data/serving/

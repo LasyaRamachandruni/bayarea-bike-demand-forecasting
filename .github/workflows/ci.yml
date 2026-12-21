@@ -1,7 +1,5 @@
 name: CI
 
-# Lint, then the whole pipeline on synthetic data: ingest, dbt build with its
-# data tests, features, training, the registry gate, batch forecasts and the API.
 on:
   push:
   pull_request:
@@ -15,6 +13,60 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -e ".[dev]"
+      - run: pip install -r requirements/dev.lock && pip install --no-deps -e .
       - run: ruff check .
-      - run: pytest -q
+      - run: mypy
+      # The whole pipeline on synthetic data: ingest, dbt build and data tests,
+      # features, training, the registry gate, the bundle and the API.
+      - run: pytest -q --cov=bikedemand --cov-report=term --cov-fail-under=80
+
+  image:
+    # Build the API image with a synthetic bundle, run it, and load test it.
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements/dev.lock && pip install --no-deps -e .
+      - name: Synthetic bundle
+        run: bikedemand --home demo-data demo --results demo-data/results
+      - name: Build the API image
+        run: |
+          docker build -f docker/serve.Dockerfile --build-context bundle=demo-data/serving -t bike-demand-api:ci .
+          docker image ls bike-demand-api:ci --format 'image size: {{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Run it and wait for readiness
+        run: |
+          docker run -d --name api -p 8000:8000 bike-demand-api:ci
+          for i in $(seq 30); do curl -sf localhost:8000/readyz && break; sleep 1; done
+          curl -sf localhost:8000/readyz
+          test "$(docker inspect -f '{{.Config.User}}' bike-demand-api:ci)" = "1000"
+      - name: Load test (50 req/s for 30 s; any error fails the build)
+        run: |
+          python scripts/loadtest.py --url http://localhost:8000 --rate 50 --duration 30 --out load.json
+          python -c "import json,sys; d=json.load(open('load.json')); print(d['all']); sys.exit(d['errors'] > 0)"
+      - name: Container logs
+        if: always()
+        run: docker logs api 2>&1 | tail -20
+      - name: Scan the image for known vulnerabilities (report only)
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: bike-demand-api:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: helm lint and validate against the Kubernetes schemas
+        run: |
+          helm lint deploy/helm/bike-demand-api
+          for args in "" "--set autoscaling.enabled=false --set apiKeys.enabled=true"; do
+            helm template t deploy/helm/bike-demand-api $args \
+              | docker run --rm -i ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary -kubernetes-version 1.32.0
+          done

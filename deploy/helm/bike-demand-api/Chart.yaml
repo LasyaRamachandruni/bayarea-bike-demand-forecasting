@@ -1,0 +1,6 @@
+apiVersion: v2
+name: bike-demand-api
+description: Day-ahead Bay Wheels demand forecasts. One image = one code version + one model bundle.
+type: application
+version: 0.1.0
+appVersion: "latest"

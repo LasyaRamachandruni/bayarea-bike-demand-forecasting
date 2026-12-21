@@ -1,0 +1,39 @@
+image:
+  repository: ghcr.io/lasyaramachandruni/bayarea-bike-demand-api
+  tag: latest # pin to a data-YYYY-MM-DD-<sha> tag in a real deploy
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+
+# Uvicorn workers per pod. Forecasts are lookups, so CPU, not memory, is the limit.
+workers: 2
+
+# Readiness never fails on old data (see api.py); this sets when /readyz and
+# the api_bundle_data_age_days metric call it stale.
+maxBundleAgeDays: 45
+
+apiKeys:
+  enabled: false
+  # Created separately (kubectl create secret generic bike-demand-api-keys --from-literal=keys=k1,k2)
+  existingSecret: bike-demand-api-keys
+  secretKey: keys
+
+resources:
+  requests: {cpu: 250m, memory: 512Mi}
+  limits: {cpu: "1", memory: 1Gi}
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  minAvailable: 1
+
+service:
+  port: 80
+
+serviceMonitor:
+  enabled: false # needs the Prometheus Operator CRDs
+  interval: 15s
