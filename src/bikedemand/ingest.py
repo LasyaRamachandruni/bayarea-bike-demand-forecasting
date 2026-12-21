@@ -19,6 +19,7 @@ import io
 import json
 import re
 import time
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
@@ -78,14 +79,15 @@ class S3Source:
         ns = {"s3": "http://s3.amazonaws.com/doc/2006-03-01/"}
         out, token = [], None
         while True:
-            q = "?list-type=2" + (f"&continuation-token={urllib.request.quote(token)}" if token else "")
+            q = "?list-type=2" + (f"&continuation-token={urllib.parse.quote(token)}" if token else "")
             root = ET.fromstring(self._get(self.url + q))
             for c in root.findall("s3:Contents", ns):
-                key = c.findtext("s3:Key", namespaces=ns)
+                key = c.findtext("s3:Key", default="", namespaces=ns)
                 m = MONTH_KEY.match(key)
                 if m:
-                    etag = c.findtext("s3:ETag", namespaces=ns).strip('"')
-                    out.append(SourceFile(key, m.group(1), etag, int(c.findtext("s3:Size", namespaces=ns))))
+                    etag = c.findtext("s3:ETag", default="", namespaces=ns).strip('"')
+                    size = int(c.findtext("s3:Size", default="0", namespaces=ns))
+                    out.append(SourceFile(key, m.group(1), etag, size))
             if root.findtext("s3:IsTruncated", namespaces=ns) != "true":
                 return out
             token = root.findtext("s3:NextContinuationToken", namespaces=ns)
@@ -116,6 +118,30 @@ class SchemaError(ValueError):
     pass
 
 
+class VolumeError(ValueError):
+    pass
+
+
+# A month with less than 40% or more than 250% of the typical month's rows is
+# more likely a partial or broken export than real demand. Seasonal swings in
+# Bay Wheels data stay well inside this band.
+VOLUME_BAND = (0.4, 2.5)
+
+
+def check_volumes(rows_by_month: dict[str, int], months: list[str]) -> list[str]:
+    """Months whose row count is far from the median of the others."""
+    bad = []
+    for m in months:
+        others = sorted(v for k, v in rows_by_month.items() if k != m)
+        if len(others) < 3:
+            continue
+        median = others[len(others) // 2]
+        ratio = rows_by_month[m] / max(median, 1)
+        if not VOLUME_BAND[0] <= ratio <= VOLUME_BAND[1]:
+            bad.append(f"{m}: {rows_by_month[m]:,} rows, {ratio:.2f}x the median month ({median:,})")
+    return bad
+
+
 def csv_from_zip(data: bytes) -> tuple[str, bytes]:
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         names = [n for n in z.namelist() if n.endswith(".csv") and not n.startswith("__MACOSX")]
@@ -144,10 +170,13 @@ def land_month(con: duckdb.DuckDBPyConnection, csv_path: Path, out: Path, source
         [source_key, loaded_at, str(csv_path)],
     )
     tmp.replace(out)  # readers never see a half-written month
-    return con.execute(f"SELECT count(*) FROM '{out}'").fetchone()[0]
+    row = con.execute(f"SELECT count(*) FROM '{out}'").fetchone()
+    assert row is not None
+    return int(row[0])
 
 
-def ingest(p: Paths, source: Source, months: int | None = None, start: str | None = None, log=print) -> dict:
+def ingest(p: Paths, source: Source, months: int | None = None, start: str | None = None, log=print,
+           allow_volume_anomaly: bool = False) -> dict:
     """Download and land the last `months` months (or every month from `start`)."""
     p.ensure()
     manifest_path = p.raw / "manifest.json"
@@ -159,7 +188,7 @@ def ingest(p: Paths, source: Source, months: int | None = None, start: str | Non
     if not chosen:
         raise RuntimeError("no monthly files found at the source")
 
-    report = {"landed": {}, "unchanged": [], "months": chosen}
+    report: dict = {"landed": {}, "unchanged": [], "months": chosen, "volume_anomalies": []}
     con = duckdb.connect()
     for month in chosen:
         f = available[month]
@@ -173,6 +202,18 @@ def ingest(p: Paths, source: Source, months: int | None = None, start: str | Non
         csv_path.write_bytes(csv)
         rows = land_month(con, csv_path, out, f.key)
         csv_path.unlink()
+        # Check the month against the others before recording it: a rejected month is
+        # removed and left out of the manifest, so the next run tries it again.
+        known = {m: manifest[m]["rows"] for m in chosen if m in manifest and m != month}
+        bad = check_volumes({**known, month: rows}, [month])
+        if bad:
+            report["volume_anomalies"] = report.get("volume_anomalies", []) + bad
+            if not allow_volume_anomaly:
+                out.unlink()
+                manifest.pop(month, None)
+                manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True))
+                raise VolumeError(f"row count out of the expected band, month not loaded "
+                                  f"(rerun with allow_volume_anomaly to load it anyway): {bad[0]}")
         manifest[month] = {"key": f.key, "etag": f.etag, "rows": rows}
         manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True))
         report["landed"][month] = rows
@@ -180,7 +221,7 @@ def ingest(p: Paths, source: Source, months: int | None = None, start: str | Non
     # Months that fell out of the window are removed, so bronze matches the window.
     for d in (p.bronze / "trips").glob("month=*"):
         if d.name.split("=")[1] not in chosen:
-            for f in d.iterdir():
-                f.unlink()
+            for part in d.iterdir():
+                part.unlink()
             d.rmdir()
     return report

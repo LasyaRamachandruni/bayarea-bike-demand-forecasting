@@ -74,3 +74,38 @@ def test_schema_drift_fails_loudly(tmp_path):
     (src / "202601-baywheels-tripdata.zip").write_bytes(buf.getvalue())
     with pytest.raises(SchemaError, match="missing columns"):
         ingest(paths(tmp_path / "home"), LocalSource(src), log=lambda *a: None)
+
+
+def test_volume_check():
+    from bikedemand.ingest import check_volumes
+
+    rows = {"202601": 500_000, "202602": 480_000, "202603": 520_000, "202604": 150_000, "202605": 510_000}
+    bad = check_volumes(rows, ["202604", "202605"])
+    assert len(bad) == 1 and bad[0].startswith("202604")
+
+
+def test_truncated_month_stops_the_load(tmp_path):
+    from bikedemand.ingest import VolumeError
+
+    src = tmp_path / "src"
+    for i, m in enumerate(["202601", "202602", "202603"]):
+        synthetic.write_month_zip(src, m, name_style=i)
+    p = paths(tmp_path / "home")
+    ingest(p, LocalSource(src), log=lambda *a: None)
+    # Lyft republishes April... with a fraction of the rows
+    import csv
+    import io
+    import zipfile
+
+    rows = synthetic.month_trips("202604")[:300]
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=TRIP_COLUMNS)
+    w.writeheader()
+    w.writerows(rows)
+    with zipfile.ZipFile(src / "202604-baywheels-tripdata.zip", "w") as z:
+        z.writestr("202604.csv", buf.getvalue())
+    with pytest.raises(VolumeError, match="202604"):
+        ingest(p, LocalSource(src), log=lambda *a: None)
+    assert not list((p.bronze / "trips").glob("month=202604/*.parquet"))  # rejected month not left in bronze
+    report = ingest(p, LocalSource(src), log=lambda *a: None, allow_volume_anomaly=True)
+    assert report["volume_anomalies"]
