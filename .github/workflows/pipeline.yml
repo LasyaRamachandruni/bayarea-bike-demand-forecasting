@@ -13,6 +13,9 @@ on:
       last:
         description: months to replay through the lifecycle (each is a test month)
         default: "3"
+      train_months:
+        description: months of history each model trains on
+        default: "6"
   schedule:
     - cron: "17 14 6 * *" # 6th of each month, 14:17 UTC
 
@@ -26,6 +29,7 @@ jobs:
       BIKEDEMAND_HOME: ${{ github.workspace }}/data
       MONTHS: ${{ inputs.months || '13' }}
       LAST: ${{ inputs.last || '3' }}
+      TRAIN_MONTHS: ${{ inputs.train_months || '6' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -42,7 +46,7 @@ jobs:
           key: bronze-${{ github.run_id }}
           restore-keys: bronze-
       - name: Run the pipeline
-        run: bikedemand run --months "$MONTHS" --last "$LAST" --results results 2>&1 | tee results-run.log
+        run: bikedemand run --months "$MONTHS" --last "$LAST" --train-months "$TRAIN_MONTHS" --results results 2>&1 | tee results-run.log
       - name: Call the API on the champion models
         run: |
           uvicorn bikedemand.api:app --port 8000 & sleep 15
