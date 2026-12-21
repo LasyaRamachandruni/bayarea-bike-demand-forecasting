@@ -72,7 +72,7 @@ class Paths:
 
 
 def paths(home: str | Path | None = None) -> Paths:
-    return Paths(Path(home or os.environ.get("BIKEDEMAND_HOME", "data")).resolve())
+    return Paths(Path(home or os.environ.get("BIKEDEMAND_HOME") or "data").resolve())
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
