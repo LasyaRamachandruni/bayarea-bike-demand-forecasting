@@ -139,17 +139,35 @@ jobs:
             python -c "import json; d=json.load(open('results/load_test.json')); print(f\"\n**Load test:** {d['achieved_rate']} req/s, p50 {d['all']['p50_ms']} ms, p99 {d['all']['p99_ms']} ms, {d['errors']} errors\")" >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Report key results as annotations
+        if: always()
+        run: |
+          for f in results/load_test.json results/image.txt results/api_readyz.json results/api_resources.txt data/serving/manifest.json; do
+            if [ -f "$f" ]; then
+              echo "::notice title=$(basename "$f")::$(sed -e 's/%/%25/g' "$f" | tr -d '\n' | cut -c1-3500)"
+            fi
+          done
+          if [ -f results/summary.md ]; then
+            echo "::notice title=summary.md::$(sed -e 's/%/%25/g' results/summary.md | awk '{printf "%s%%0A", $0}' | cut -c1-3900)"
+          fi
+
       - name: Publish results to the pipeline-results branch
         if: success()
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           cp data/serving/manifest.json results/bundle_manifest.json
-          git checkout --orphan pipeline-results
-          git rm -rq --cached .
-          git add -f results/
-          git commit -qm "Pipeline results, run ${{ github.run_id }}"
-          git push -f origin pipeline-results
+          # a separate worktree, so nothing in the main checkout can get in the way
+          dir=$(mktemp -d)
+          git worktree add --detach "$dir" 2>err.txt || { echo "::error::worktree: $(tr '\n' ' ' < err.txt)"; exit 1; }
+          cd "$dir"
+          git checkout --orphan pipeline-results 2>../err2.txt || git checkout -B pipeline-results
+          git rm -rqf --cached . >/dev/null 2>&1 || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r "$GITHUB_WORKSPACE/results" .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            add -f results/
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Pipeline results, run ${{ github.run_id }}"
+          git push -f origin HEAD:refs/heads/pipeline-results 2>push.txt || { echo "::error::push: $(tr '\n' ' ' < push.txt)"; exit 1; }
 
       - name: Open an issue if the run failed
         if: failure() && github.event_name == 'schedule'
