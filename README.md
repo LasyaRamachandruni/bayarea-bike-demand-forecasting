@@ -14,9 +14,10 @@ flowchart LR
   feats --> train["LightGBM (Poisson)<br/>vs 2 baselines"]
   train --> reg[("MLflow registry<br/>@champion")]
   reg -->|gate: beat champion<br/>on an unseen month| reg
-  reg --> api["FastAPI<br/>/forecast · /at-risk"]
-  feats --> api
   reg --> mon["monitoring<br/>error on new month,<br/>PSI drift"]
+  reg --> bundle["serving bundle<br/>models · 35-day snapshot<br/>precomputed forecasts"]
+  bundle --> img["API image<br/>GHCR, one tag per bundle"]
+  img --> k8s["Kubernetes<br/>Helm: HPA, PDB, probes"]
 ```
 
 **Data engineering**
@@ -35,7 +36,24 @@ flowchart LR
   - train a challenger on the 12 months before;
   - promote it only if it beats the champion on that same unseen month by 1% and beats the baseline.
 - MLflow tracking and model registry, with `@champion` aliases.
-- A FastAPI service that loads the champions and ranks the stations expected to lose the most bikes tomorrow.
+- A FastAPI service that ranks the stations expected to lose the most bikes tomorrow.
+
+**Production**
+- **Serving is separate from training.** The pipeline exports a *bundle*: the champion models, 35 days of feature history, and every forecast the API can serve, precomputed. The API image contains the bundle and the serving dependencies only, with no MLflow or dbt.
+- **One image per bundle.** Images are published to GHCR as `data-<last day>-<git sha>`. Rollback means deploying the previous tag.
+- **Measured under load in every run.** The load test fails the run on any error. A test proves the precomputed forecasts equal a live recompute.
+- **Operable:**
+  - Prometheus metrics, JSON logs with request IDs, and optional API keys;
+  - liveness and readiness probes, where readiness deliberately ignores staleness;
+  - a Helm chart with autoscaling, a disruption budget and a locked-down security context.
+- **Pipeline safeguards:**
+  - a schema contract on every file;
+  - a row-volume check that refuses a truncated month;
+  - a data freshness test;
+  - git SHA and data fingerprint on every model and bundle;
+  - a GitHub issue opened automatically when a run fails or monitoring flags the champion.
+- **Supply chain:** hashed lockfiles, Dependabot, a vulnerability scan of the image, ruff, mypy and 92% test coverage in CI.
+- **[Runbook](docs/runbook.md)** with service levels, alerts and what to do for each.
 
 ## Results on real data
 
@@ -98,12 +116,21 @@ The gate also refused the new challenger, because it was worse than the champion
 pip install -e ".[dev]"
 make demo      # the whole pipeline on synthetic data, no network, about 40 s
 make run       # real data: 16 months of trips + weather, dbt, 3-month lifecycle, a forecast (~40 min on 2 CPUs)
-make serve     # API on :8000   (curl localhost:8000/at-risk?region=san_jose)
+make export    # a serving bundle from the @champion models -> data/serving
+make serve     # API on :8000   (curl localhost:8000/v1/at-risk?region=san_jose; docs at /docs)
+make image     # the API image with the bundle baked in
 make mlflow    # MLflow UI on :5000
 make test      # ruff + 16 tests, including the pipeline end to end on synthetic data
 ```
 
-Or with Docker: `docker compose run --rm pipeline`, then `docker compose up api mlflow`.
+Or run the published image, with real forecasts inside:
+
+```bash
+docker run --rm -p 8000:8000 ghcr.io/lasyaramachandruni/bayarea-bike-demand-api:latest
+curl "localhost:8000/v1/at-risk?region=san_francisco&limit=5"
+```
+
+Deploy to Kubernetes with `helm install api deploy/helm/bike-demand-api --set image.tag=<tag>`.
 
 The [`Pipeline on real data`](.github/workflows/pipeline.yml) workflow runs the real pipeline every month on GitHub Actions and keeps the results and the MLflow registry as artifacts.
 
@@ -118,7 +145,12 @@ The [`Pipeline on real data`](.github/workflows/pipeline.yml) workflow runs the 
 | `src/bikedemand/features.py` | The one feature function, for training and serving |
 | `src/bikedemand/modeling.py` | LightGBM, baselines, metrics, PSI drift |
 | `src/bikedemand/lifecycle.py` | Monitor → challenge → gate → promote, with MLflow |
-| `src/bikedemand/forecast.py`, `api.py` | Day-ahead forecasts and the API |
+| `src/bikedemand/forecast.py` | Day-ahead forecasts, the same code for batch and API |
+| `src/bikedemand/bundle.py`, `api.py` | The serving bundle, and the API that serves it |
+| `docker/serve.Dockerfile`, `deploy/helm/` | The API image (bundle baked in) and its Helm chart |
+| `scripts/loadtest.py` | Fixed-rate load test, run against every new image |
+| `requirements/*.lock` | Hashed lockfiles: serve (image), pipeline, dev |
+| `docs/runbook.md` | How it runs, service levels, alerts and what to do |
 | `src/bikedemand/synthetic.py` | Fake data in the exact Bay Wheels format, for tests and the demo |
 | `docs/design.md` | Why each choice, and the limits |
 | `docs/interview-notes.md` | Questions this project answers |

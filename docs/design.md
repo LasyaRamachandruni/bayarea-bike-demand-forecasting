@@ -65,7 +65,21 @@ A model that can't beat those isn't worth deploying, and the registry gate enfor
 
 The model registered is exactly the one that was evaluated; nothing is refit after the gate. The trade-off: the champion never trained on the newest month. Refitting on everything after the gate would use one more month of data, but would ship a model nobody scored. Running the lifecycle over the last 3 months in order is also a rolling-origin backtest.
 
-**Serving.** The FastAPI service loads both champions from the MLflow registry by alias (`@champion`). It computes tomorrow's features from the warehouse with the same `features.build()`. A promotion only needs an API restart; no code changes.
+**Serving: a bundle, not the registry.** The pipeline exports the `@champion` models to a bundle:
+- the boosters, in LightGBM's own text format;
+- a 35-day snapshot of the three tables the features read;
+- forecasts for every day that snapshot supports, precomputed with the same `features.build()`;
+- a manifest with versions, training window, test error, git SHA and data fingerprint.
+
+The API loads only the bundle. It needs no MLflow, dbt or warehouse at serving time, so the image is small, and serving can't break because the training side is down. A test checks that the precomputed table equals a live recompute.
+
+**Every request is a lookup.** At first, earlier days were computed on demand. Under load, the 10% of requests that needed that ate the CPU, and p50 for every route rose to about 50 ms. Precomputing all six servable days at export (a few seconds per day) made every request a lookup. The on-demand path stays for days outside the table, and the snapshot rejects days it can't support.
+
+**The 40 ms that wasn't the app.** After that change, the server logged 4–5 ms per request, but clients measured about 48 ms on keep-alive connections. Uvicorn without `httptools` uses the pure-Python h11 parser, which ran into the classic Nagle and delayed-ACK stall. `uvicorn[standard]` took p50 from 49 ms to 5 ms and p99 from 62 ms to 13 ms at 100 req/s. Measure from the client, not only the server.
+
+**Readiness ignores staleness, on purpose.** Every pod serves the same bundle. If old data failed readiness, all pods would leave the load balancer together, and "old forecasts" would become "no forecasts". Staleness goes to the `api_bundle_data_age_days` metric and `stale` in `/readyz` instead.
+
+**One image per bundle.** Code and model ship together, tagged `data-<last day>-<sha>`, so what's running is never ambiguous and a rollback is a tag change. The alternative, mounting bundles into a long-lived image, saves builds but makes "what's serving?" a question about two things instead of one.
 
 **Why 12 months of training, not 6.** With 6 months, a model tested on November had been trained on May–October: no cold weather, no short days, no Thanksgiving. On real November 2026, error rose 28% over October, and forecasts ran 18% high. Monitoring flagged both temperature drift (PSI 0.46) and the champion's error growing past 1.2× its own test error. A 12-month window cut November error by 7% and the bias to about 2%, with no loss in September or October. The cost: training takes about 2.5× longer. Both runs are in `results/`.
 
