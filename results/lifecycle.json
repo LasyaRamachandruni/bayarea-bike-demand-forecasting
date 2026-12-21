@@ -316,15 +316,15 @@
     "station_name": "San Francisco Caltrain Station - Townsend St"
   },
   "timings": {
-    "ingest_s": 3.7,
-    "ingest_and_weather_s": 6.4,
-    "dbt_build_s": 23.3,
-    "replay_s": 1632.4
+    "ingest_s": 0.3,
+    "ingest_and_weather_s": 7.7,
+    "dbt_build_s": 23.1,
+    "replay_s": 1665.1
   },
   "batch_forecast": {
     "day": "2026-12-01",
     "stations": 665,
-    "seconds": 3.13,
+    "seconds": 3.24,
     "top_drain": [
       {
         "station_id": "SF-J29",
@@ -372,6 +372,46 @@
         "region": "san_francisco"
       }
     ]
+  },
+  "bundle": {
+    "format_version": 1,
+    "created_at": "2026-12-21T23:34:49+00:00",
+    "git_sha": "b1d0de6d7b84c08bf7d3575e4c1f42003af9db35",
+    "data_fingerprint": "ce5d081eb4771bf2",
+    "data_last_day": "2026-11-30",
+    "snapshot_first_day": "2026-10-27",
+    "forecast_day": "2026-12-01",
+    "precomputed_days": [
+      "2026-11-26",
+      "2026-11-27",
+      "2026-11-28",
+      "2026-11-29",
+      "2026-11-30",
+      "2026-12-01"
+    ],
+    "stations": 665,
+    "models": {
+      "departures": {
+        "name": "bike-departures",
+        "version": "3",
+        "run_id": "1beb871750504cfba915530a4a3e2956",
+        "test_month": "202611",
+        "train_start": "2025-11-01",
+        "train_end": "2026-11-01",
+        "test_wape": "0.7212",
+        "gate_reason": "WAPE 0.7212 vs champion 0.7305"
+      },
+      "arrivals": {
+        "name": "bike-arrivals",
+        "version": "1",
+        "run_id": "0174a883a0984f4395af6934197ecf18",
+        "test_month": "202609",
+        "train_start": "2025-09-01",
+        "train_end": "2026-09-01",
+        "test_wape": "0.6057",
+        "gate_reason": "first model"
+      }
+    }
   },
   "synthetic": false
 }

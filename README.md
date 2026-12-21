@@ -103,7 +103,19 @@ The gate also refused the new challenger, because it was worse than the champion
 
 **The gate in action.** Over three months the registry promoted a new departures model once, in November: 0.721 vs the champion's 0.730. It rejected three challengers that weren't at least 1% better (full table in [`results/summary.md`](results/summary.md)).
 
-**Serving.** One batch run forecasts all 665 active stations for the next 24 hours in 3.1 s. The API's [`/at-risk`](results/api_at_risk_sf.json) answer for San Francisco on Dec 1 starts with the San Francisco Caltrain station on Townsend St: about 163 departures, 126 arrivals and a net loss of 36 bikes by the end of the day.
+**Serving, measured on the published image.** The pipeline built the API image with this bundle: data through Nov 30, 665 stations, and departures model v3 with arrivals v1 inside. It ran the image and load-tested it before publishing it as `ghcr.io/lasyaramachandruni/bayarea-bike-demand-api:data-2026-11-30-b1d0de6` ([load_test.json](results/load_test.json), on the 4-CPU GitHub runner):
+
+| 100 req/s for 60 s, 6,000 requests | p50 | p95 | p99 | errors |
+|---|---|---|---|---|
+| all routes | **3.6 ms** | 7.5 ms | **8.5 ms** | **0** |
+| one station's forecast | 3.5 ms | 4.0 ms | 4.2 ms | 0 |
+| at-risk ranking (all stations of a region) | 7.5 ms | 8.7 ms | 9.1 ms | 0 |
+
+The container used 299 MiB of memory. Getting here took two fixes, both in [docs/design.md](docs/design.md):
+- precomputing every servable day, so no request computes features;
+- installing `uvicorn[standard]`. Without its compiled HTTP parser, each keep-alive request waited an extra ~40 ms. That stall shows up only when timing from the client.
+
+One batch run forecasts all 665 active stations for the next 24 hours in 3.1 s. The API's [`/at-risk`](results/api_at_risk_sf.json) answer for San Francisco on Dec 1 starts with the San Francisco Caltrain station on Townsend St: about 163 departures, 126 arrivals and a net loss of 36 bikes by the end of the day.
 
 **Limits** (more in [docs/design.md](docs/design.md)):
 - Training uses *observed* weather; serving uses the past week's averages instead of a forecast.
