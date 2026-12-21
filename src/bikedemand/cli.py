@@ -1,11 +1,11 @@
 """Command line: each pipeline step on its own, or all of them.
 
-    bikedemand ingest --months 13        # Bay Wheels trips -> bronze
+    bikedemand ingest --months 16        # Bay Wheels trips -> bronze
     bikedemand weather                   # Open-Meteo hourly weather -> bronze
     bikedemand transform                 # dbt build: silver, gold, data tests
     bikedemand replay --last 3           # monthly lifecycle for the last 3 months
     bikedemand forecast                  # batch forecast for the next day -> predictions/
-    bikedemand run --months 13 --last 3  # all of the above, then results/
+    bikedemand run --months 16 --last 3  # all of the above, then results/
     bikedemand demo                      # the same on synthetic data, no network
 """
 
@@ -70,19 +70,19 @@ def main(argv=None) -> None:
     ap.add_argument("--home", help="data folder (default $BIKEDEMAND_HOME or ./data)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("ingest")
-    s.add_argument("--months", type=int, default=13)
+    s.add_argument("--months", type=int, default=16)
     sub.add_parser("weather")
     sub.add_parser("transform")
     s = sub.add_parser("replay")
     s.add_argument("--last", type=int, default=3)
-    s.add_argument("--train-months", type=int, default=6)
+    s.add_argument("--train-months", type=int, default=12)
     s = sub.add_parser("forecast")
     s.add_argument("--day", type=date.fromisoformat)
     for name in ("run", "demo"):
         s = sub.add_parser(name)
-        s.add_argument("--months", type=int, default=13 if name == "run" else 6)
+        s.add_argument("--months", type=int, default=16 if name == "run" else 6)
         s.add_argument("--last", type=int, default=3 if name == "run" else 2)
-        s.add_argument("--train-months", type=int, default=6 if name == "run" else 3)
+        s.add_argument("--train-months", type=int, default=12 if name == "run" else 3)
         s.add_argument("--results", type=Path, default=REPO_ROOT / "results")
     a = ap.parse_args(argv)
     p = paths(a.home).ensure()

@@ -4,7 +4,7 @@ For each new month M of data:
 
 1. Monitor the champion on M, a month it has never seen: error, and drift of
    M's features against the champion's training data.
-2. Train a challenger on the TRAIN_MONTHS months before M and score it on M.
+2. Train a challenger on the TRAIN_MONTHS (12) months before M and score it on M.
 3. Gate: the challenger replaces the champion only if it beats the champion
    on M by at least PROMOTE_MARGIN, and beats the seasonal-naive baseline.
    Both models are scored on the same unseen month, so it's a fair fight.
@@ -32,7 +32,9 @@ from . import features as F
 from . import modeling as M
 from .config import MODEL_NAME, TARGETS, Paths
 
-TRAIN_MONTHS = 6
+# A full year, so every model has seen winter and the holidays. With 6 months,
+# November error was 7% higher and forecasts 18% too high (results/train-window-6m).
+TRAIN_MONTHS = 12
 PROMOTE_MARGIN = 0.01  # challenger WAPE must be at least 1% (relative) lower
 RETRAIN_WAPE_RATIO = 1.2  # monitoring flags the champion if its error grows 20% past its own test error
 RETRAIN_PSI = 0.25

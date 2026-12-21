@@ -8,14 +8,14 @@ on:
   workflow_dispatch:
     inputs:
       months:
-        description: months of trips to load
-        default: "13"
+        description: months of trips to load (training window + test months + 1 for history)
+        default: "16"
       last:
         description: months to replay through the lifecycle (each is a test month)
         default: "3"
       train_months:
         description: months of history each model trains on
-        default: "6"
+        default: "12"
   schedule:
     - cron: "17 14 6 * *" # 6th of each month, 14:17 UTC
 
@@ -24,12 +24,12 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # to publish results to the pipeline-results branch
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       BIKEDEMAND_HOME: ${{ github.workspace }}/data
-      MONTHS: ${{ inputs.months || '13' }}
+      MONTHS: ${{ inputs.months || '16' }}
       LAST: ${{ inputs.last || '3' }}
-      TRAIN_MONTHS: ${{ inputs.train_months || '6' }}
+      TRAIN_MONTHS: ${{ inputs.train_months || '12' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
