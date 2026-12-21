@@ -32,7 +32,9 @@ def _style(ax, title: str) -> None:
 
 
 def data_summary(con: duckdb.DuckDBPyConnection) -> dict:
-    q = lambda sql: con.execute(sql).fetchone()  # noqa: E731
+    def q(sql: str) -> tuple:
+        return F.one(con, sql)
+
     bronze, = q("SELECT count(*) FROM staging.stg_trips")
     silver, = q("SELECT count(*) FROM silver.trips")
     quarantined, = q("SELECT count(*) FROM silver.trips_quarantine")
@@ -82,9 +84,9 @@ def write(p: Paths, rows: list[dict], out: Path) -> dict:
     # chart 2: one busy station, last week of the last test month, forecast vs actual
     last = max(r["month"] for r in rows)
     start = pd.Timestamp(f"{last[:4]}-{last[4:]}-01") + pd.offsets.MonthEnd(0) - pd.Timedelta(days=6)
-    station = con.execute(f"""SELECT station_id FROM gold.station_hour WHERE strftime(hour, '%Y%m') = '{last}'
-                              GROUP BY 1 ORDER BY sum(departures) DESC LIMIT 1""").fetchone()[0]
-    name = con.execute("SELECT station_name FROM silver.stations WHERE station_id = ?", [station]).fetchone()[0]
+    station = F.one(con, f"""SELECT station_id FROM gold.station_hour WHERE strftime(hour, '%Y%m') = '{last}'
+                              GROUP BY 1 ORDER BY sum(departures) DESC LIMIT 1""")[0]
+    name = F.one(con, "SELECT station_name FROM silver.stations WHERE station_id = ?", [station])[0]
     con2 = duckdb.connect(str(p.warehouse), read_only=True)
     con2.execute(f"""CREATE TEMP TABLE spine AS SELECT station_id, hour FROM gold.station_hour
                      WHERE station_id = '{station}' AND hour >= TIMESTAMP '{start}'

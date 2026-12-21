@@ -94,7 +94,7 @@ def evaluate(pred, df: pd.DataFrame) -> dict:
 
 
 def run_month(client: MlflowClient, feats: pd.DataFrame, target: str, month: str, train_months: int = TRAIN_MONTHS,
-              log=print) -> MonthResult:
+              log=print, lineage: dict | None = None) -> MonthResult:
     test_start = month_start(month)
     test_end = test_start + pd.offsets.MonthBegin(1)
     train_start = test_start - pd.DateOffset(months=train_months)
@@ -124,10 +124,11 @@ def run_month(client: MlflowClient, feats: pd.DataFrame, target: str, month: str
         mlflow.log_params({**{k: v for k, v in M.PARAMS.items() if k != "verbose"}, "target": target,
                            "train_start": str(train_start.date()), "train_end": str(test_start.date()),
                            "test_month": month, "train_months": train_months, **info})
+        mlflow.set_tags(lineage or {})  # git_sha, data_fingerprint: which code and which source files
         mlflow.log_metrics({f"test_{k}": v for k, v in chall.items()})
         for name, m in base.items():
             mlflow.log_metrics({f"baseline_{name}_{k}": v for k, v in m.items()})
-        if champ_metrics:
+        if champ_metrics and drift is not None:
             mlflow.log_metrics({f"champion_{k}": v for k, v in champ_metrics.items()})
             mlflow.log_metrics({f"psi_{k}": v for k, v in drift.items()})
         mlflow.log_text(M.dumps(M.profile(train)), "reference_profile.json")
@@ -162,7 +163,10 @@ def run_month(client: MlflowClient, feats: pd.DataFrame, target: str, month: str
 
 def replay(p: Paths, last: int, targets=TARGETS, train_months: int = TRAIN_MONTHS, log=print) -> list[dict]:
     """Run the lifecycle for each of the last `last` complete months, oldest first."""
+    from .lineage import data_fingerprint, git_sha
+
     client = setup_mlflow(p)
+    lineage = {"git_sha": git_sha(), "data_fingerprint": data_fingerprint(p)}
     con = duckdb.connect(str(p.warehouse), read_only=True)
     months = months_in_gold(con)
     need = train_months + last
@@ -174,10 +178,10 @@ def replay(p: Paths, last: int, targets=TARGETS, train_months: int = TRAIN_MONTH
         feats = load_features(con, target, months[-need], months[-1])
         for month in test_months:
             champ_before = champion(client, target)
-            r = run_month(client, feats, target, month, train_months, log)
+            r = run_month(client, feats, target, month, train_months, log, lineage)
             # monitoring flags are judged against the champion as it was before the gate
             flags = {}
-            if champ_before is not None:
+            if champ_before is not None and r.psi is not None and r.champion is not None:
                 own = float(champ_before.tags.get("test_wape", "nan"))
                 flags = {"max_psi": max(r.psi.values()),
                          "drifted_features": [k for k, v in r.psi.items() if v > RETRAIN_PSI],

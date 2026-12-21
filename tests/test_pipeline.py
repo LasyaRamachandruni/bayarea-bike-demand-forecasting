@@ -82,23 +82,83 @@ def test_batch_forecast_written(demo):
     assert (df[["departures", "arrivals"]] >= 0).all().all()
 
 
-def test_api(demo):
+def bundle_client(demo, keys: str | None = None):
+    import os
+
     from bikedemand.api import create_app
 
-    with TestClient(create_app(str(demo["home"]))) as c:
-        models = c.get("/models").json()
-        assert str(models["departures"]["version"]) == "1"
-        r = c.get("/forecast/SF-A1")
-        assert r.status_code == 200
+    if keys:
+        os.environ["API_KEYS"] = keys
+    else:
+        os.environ.pop("API_KEYS", None)
+    return TestClient(create_app(str(demo["home"] / "serving")))
+
+
+def test_bundle_is_self_contained(demo):
+    b = demo["home"] / "serving"
+    manifest = json.loads((b / "manifest.json").read_text())
+    assert sorted(p.name for p in (b / "models").iterdir()) == ["arrivals.txt", "departures.txt"]
+    assert manifest["models"]["departures"]["version"] == "1"
+    assert manifest["data_fingerprint"] != "none" and manifest["forecast_day"] > manifest["data_last_day"]
+    preds = pd.read_parquet(b / "predictions.parquet")
+    assert len(manifest["precomputed_days"]) == 6  # the next day + the last 5 days the snapshot supports
+    assert len(preds) == 24 * manifest["stations"] * 6
+
+
+def test_api(demo):
+    with bundle_client(demo) as c:
+        m = c.get("/v1/model").json()
+        day = date.fromisoformat(m["forecast_day"])
+        r = c.get("/v1/forecast/SF-A1")
+        assert r.status_code == 200 and r.headers["x-request-id"]
         body = r.json()
+        assert body["precomputed"] is True and body["day"] == str(day)
         assert len(body["hours"]) == 24 and body["hours"][0]["hour"] == "00:00"
-        assert body["hours"][0]["actual_departures"] is None  # tomorrow hasn't happened
-        past = c.get("/forecast/SF-A1", params={"day": "2026-05-12"}).json()
-        assert past["hours"][8]["actual_departures"] is not None
-        assert c.get("/forecast/NOPE").status_code == 404
-        far = (date.fromisoformat(body["day"]) + timedelta(days=5)).isoformat()
-        assert c.get("/forecast/SF-A1", params={"day": far}).status_code == 422
-        risk = c.get("/at-risk", params={"region": "san_francisco", "limit": 2}).json()
+        assert body["hours"][8]["actual_departures"] is None  # tomorrow hasn't happened
+
+        # an earlier day: precomputed too, with what actually happened alongside
+        past = c.get("/v1/forecast/SF-A1", params={"day": str(day - timedelta(days=2))}).json()
+        assert past["precomputed"] is True and past["hours"][8]["actual_departures"] is not None
+        too_old = c.get("/v1/forecast/SF-A1", params={"day": str(day - timedelta(days=20))})
+        assert too_old.status_code == 422 and "earliest" in too_old.json()["detail"]
+        assert c.get("/v1/forecast/SF-A1", params={"day": str(day + timedelta(days=3))}).status_code == 422
+        assert c.get("/v1/forecast/NOPE").status_code == 404
+
+        risk = c.get("/v1/at-risk", params={"region": "san_francisco", "limit": 2}).json()
         assert len(risk["stations"]) == 2 and all(s["region"] == "san_francisco" for s in risk["stations"])
-        assert c.get("/at-risk", params={"region": "mars"}).status_code == 422
-        assert len(c.get("/stations", params={"region": "san_jose"}).json()) == 2
+        assert c.get("/v1/at-risk", params={"region": "mars"}).status_code == 422
+        assert len(c.get("/v1/stations", params={"region": "san_jose"}).json()) == 2
+        assert c.get("/at-risk").status_code == 200  # old path still works
+
+        assert c.get("/healthz").json() == {"status": "ok"}
+        ready = c.get("/readyz")
+        assert ready.status_code == 200  # stale data is reported, never a reason to drop out of service
+        assert ready.json()["stale"] == (ready.json()["data_age_days"] > 45)
+        metrics = c.get("/metrics").text
+        assert 'api_forecasts_total{source="precomputed"}' in metrics
+        assert 'route="/v1/forecast/{station_id}"' in metrics
+
+
+def test_precomputed_matches_on_demand(demo):
+    """The batch table and the live code path must agree: same features, same models."""
+    from bikedemand.bundle import Bundle
+    from bikedemand.forecast import forecast_day
+
+    b = Bundle.load(demo["home"] / "serving")
+    cols = ["station_id", "hour", "departures", "arrivals", "cumulative_net_flow"]
+    for day, pre in b.predictions.items():
+        live = forecast_day(b.db.cursor(), b.models, day)
+        pd.testing.assert_frame_equal(live[cols].reset_index(drop=True), pre[cols].reset_index(drop=True))
+    # and a station subset comes back in the same shape as the full table
+    fc, precomputed = b.forecast(b.forecast_day, ["SF-B2"])
+    assert precomputed and len(fc) == 24 and set(fc.station_id) == {"SF-B2"}
+
+
+def test_api_keys(demo):
+    with bundle_client(demo, keys="k1,k2") as c:
+        assert c.get("/v1/stations").status_code == 401
+        assert c.get("/v1/stations", headers={"X-API-Key": "nope"}).status_code == 401
+        assert c.get("/v1/stations", headers={"X-API-Key": "k2"}).status_code == 200
+        assert c.get("/healthz").status_code == 200  # probes never need a key
+    with bundle_client(demo) as c:
+        assert c.get("/v1/stations").status_code == 200

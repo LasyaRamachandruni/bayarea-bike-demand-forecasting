@@ -6,3 +6,6 @@ __pycache__/
 .ruff_cache/
 mlruns/
 results-run.log
+build/
+.coverage
+.mypy_cache/

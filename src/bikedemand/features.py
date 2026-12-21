@@ -30,6 +30,13 @@ FEATURES = STATION_FEATURES + CALENDAR_FEATURES + WEATHER_FEATURES + CATEGORICAL
 REGION_CODE = {"san_francisco": 0, "east_bay": 1, "san_jose": 2}
 
 
+def one(con: duckdb.DuckDBPyConnection, sql: str, params: list | None = None) -> tuple:
+    """The single row an aggregate query returns."""
+    row = con.execute(sql, params or []).fetchone()
+    assert row is not None, sql
+    return row
+
+
 def _holidays(con: duckdb.DuckDBPyConnection, years: range) -> None:
     rows = sorted(set(holidays.country_holidays("US", subdiv="CA", years=list(years)).keys()))
     con.execute("CREATE OR REPLACE TEMP TABLE holiday_days AS SELECT * FROM (SELECT unnest(?::DATE[]) AS day)", [rows])
@@ -48,7 +55,7 @@ def build(con: duckdb.DuckDBPyConnection, spine: str, target: str) -> pd.DataFra
     table has columns station_id and hour, and may hold past or future hours.
     """
     assert target in ("departures", "arrivals")
-    lo, hi = con.execute(f"SELECT min(hour), max(hour) FROM {spine}").fetchone()
+    lo, hi = one(con, f"SELECT min(hour), max(hour) FROM {spine}")
     _holidays(con, range(lo.year - 1, hi.year + 2))
     same_hour = " + ".join(f"coalesce({window('y', 168 * k, 168 * k, 'max')}, 0)" for k in range(1, 5))
     count_same_hour = " + ".join(f"({window('y', 168 * k, 168 * k, 'count')})" for k in range(1, 5))
