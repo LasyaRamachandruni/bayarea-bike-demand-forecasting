@@ -32,21 +32,72 @@ flowchart LR
 - LightGBM with a Poisson objective, compared every month with two baselines (same hour last week; the 4-week same-hour mean).
 - A monthly lifecycle:
   - score the champion on the new month and check drift (PSI);
-  - train a challenger on the 6 months before;
+  - train a challenger on the 12 months before;
   - promote it only if it beats the champion on that same unseen month by 1% and beats the baseline.
 - MLflow tracking and model registry, with `@champion` aliases.
 - A FastAPI service that loads the champions and ranks the stations expected to lose the most bikes tomorrow.
 
-## Results
+## Results on real data
 
-_Filled in by the pipeline run on real data (see below)._
+From the [`Pipeline on real data`](.github/workflows/pipeline.yml) workflow on GitHub Actions, 2026-12-21, on 2 CPUs. It used 16 months of Bay Wheels trips (Aug 2025 – Nov 2026) and hourly weather for three regions.
+
+**The data:**
+- 7,825,326 raw rows became 7,822,892 valid trips.
+- 2,434 rows were quarantined (0.03%):
+  - 2,240 rides longer than 24 h;
+  - 145 that end before they start;
+  - 35 duplicates;
+  - 17 outside the Bay Area.
+- 909,911 dockless e-bike trips.
+- 685 stations, 67 of them renamed at least once (kept as history).
+- 7.3 million station-hours.
+- dbt builds every model and runs all 17 data tests in 23 seconds.
+
+**The model,** scored on each month after it was trained (WAPE = total error / total trips, lower is better):
+
+| test month | target | LightGBM | same hour last week | 4-week same-hour mean | weekday rush hours |
+|---|---|---|---|---|---|
+| Sep 2026 | departures | **0.612** | 0.774 | 0.654 | 0.462 |
+| Oct 2026 | departures | **0.601** | 0.756 | 0.639 | 0.454 |
+| Nov 2026 | departures | **0.721** | 0.954 | 0.873 | 0.573 |
+| Sep 2026 | arrivals | **0.606** | 0.749 | 0.636 | 0.446 |
+| Oct 2026 | arrivals | **0.586** | 0.736 | 0.624 | 0.433 |
+| Nov 2026 | arrivals | **0.714** | 0.935 | 0.859 | 0.554 |
+
+![Error by month, model vs baselines](results/wape_by_month.png)
+
+The model is 19–24% better than "same hour last week" and 5–17% better than the 4-week average, every month. Station-hours are small, noisy counts (mostly 0–3 trips), so a WAPE of 0.6 is a long way from useless. At the busy hours rebalancing cares about, the error is lower (0.43–0.57).
+
+![Forecast vs actual, Caltrain station, Thanksgiving week](results/busiest_station_week.png)
+
+**What monitoring caught: November.** The first run trained each model on the 6 months before the test month. In November the error jumped (departures WAPE 0.60 → 0.78), and forecasts were 18% too high overall. Monitoring flagged it on both counts:
+- temperature drift: PSI 0.46 against training, where 0.25 counts as a large shift;
+- the champion's error was 1.20× its own test error.
+
+The gate also refused the new challenger, because it was worse than the champion. The cause: a model trained only on spring and summer had never seen cold weather, short days or Thanksgiving. With a 12-month window, November error fell 7% and the 18% overforecast became −2%, while September and October stayed the same. So 12 months is now the default. The 6-month run is kept in [`results/train-window-6m`](results/train-window-6m/summary.md).
+
+| November 2026 | 6-month training window | 12-month training window |
+|---|---|---|
+| departures WAPE | 0.775 | **0.721** |
+| arrivals WAPE | 0.767 | **0.714** |
+| bias, departures | +17.7% | **−1.8%** |
+| bias, arrivals | +18.1% | **+2.3%** |
+
+**The gate in action.** Over three months the registry promoted a new departures model once, in November: 0.721 vs the champion's 0.730. It rejected three challengers that weren't at least 1% better (full table in [`results/summary.md`](results/summary.md)).
+
+**Serving.** One batch run forecasts all 665 active stations for the next 24 hours in 3.1 s. The API's [`/at-risk`](results/api_at_risk_sf.json) answer for San Francisco on Dec 1 starts with the San Francisco Caltrain station on Townsend St: about 163 departures, 126 arrivals and a net loss of 36 bikes by the end of the day.
+
+**Limits** (more in [docs/design.md](docs/design.md)):
+- Training uses *observed* weather; serving uses the past week's averages instead of a forecast.
+- Trip files don't include dock counts, so the API ranks drain, not "empty at 8 am".
+- Lyft publishes data monthly, so models are monthly too.
 
 ## Run it
 
 ```bash
 pip install -e ".[dev]"
 make demo      # the whole pipeline on synthetic data, no network, about 40 s
-make run       # real data: 13 months of trips + weather, dbt, 3-month lifecycle, a forecast
+make run       # real data: 16 months of trips + weather, dbt, 3-month lifecycle, a forecast (~40 min on 2 CPUs)
 make serve     # API on :8000   (curl localhost:8000/at-risk?region=san_jose)
 make mlflow    # MLflow UI on :5000
 make test      # ruff + 16 tests, including the pipeline end to end on synthetic data

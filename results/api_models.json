@@ -1,0 +1,1 @@
+{"departures":{"name":"bike-departures","version":3,"test_wape":"0.7212","gate_reason":"WAPE 0.7212 vs champion 0.7305"},"arrivals":{"name":"bike-arrivals","version":1,"test_wape":"0.6057","gate_reason":"first model"}}

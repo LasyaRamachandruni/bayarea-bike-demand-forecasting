@@ -1,0 +1,377 @@
+{
+  "data": {
+    "months": [
+      "202508",
+      "202509",
+      "202510",
+      "202511",
+      "202512",
+      "202601",
+      "202602",
+      "202603",
+      "202604",
+      "202605",
+      "202606",
+      "202607",
+      "202608",
+      "202609",
+      "202610",
+      "202611"
+    ],
+    "bronze_rows": 7825326,
+    "silver_trips": 7822892,
+    "quarantined": 2434,
+    "quarantine_reasons": {
+      "longer_than_24h": 2240,
+      "ends_before_start": 145,
+      "duplicate": 35,
+      "outside_bay_area": 17
+    },
+    "dockless_trips": 909911,
+    "stations": 685,
+    "regions": 3,
+    "renamed_station_versions": 67,
+    "station_hour_rows": 7312080,
+    "first_hour": "2025-07-31 00:00:00",
+    "last_hour": "2026-11-30 23:00:00"
+  },
+  "lifecycle": [
+    {
+      "target": "departures",
+      "month": "202609",
+      "version": 1,
+      "challenger": {
+        "mae": 0.6854835010517947,
+        "rmse": 1.3538734194234847,
+        "wape": 0.6124147656460147,
+        "bias": -0.05160908207564143,
+        "wape_weekday_peaks": 0.4615722686526575
+      },
+      "baselines": {
+        "seasonal_naive": {
+          "mae": 0.8657982338128255,
+          "rmse": 1.8526600711961712,
+          "wape": 0.7735089490026273,
+          "bias": -0.020036057970121195,
+          "wape_weekday_peaks": 0.6045626825676557
+        },
+        "same_hour_4w": {
+          "mae": 0.7321092548822715,
+          "rmse": 1.4929451583754927,
+          "wape": 0.6540704729844803,
+          "bias": -0.03515221787094186,
+          "wape_weekday_peaks": 0.5011335898379218
+        }
+      },
+      "champion": null,
+      "psi": null,
+      "monitoring": {},
+      "promoted": true,
+      "reason": "first model"
+    },
+    {
+      "target": "departures",
+      "month": "202610",
+      "version": 2,
+      "challenger": {
+        "mae": 0.7103848164948053,
+        "rmse": 1.5339160941677794,
+        "wape": 0.6012300104210777,
+        "bias": -0.03131702910076393,
+        "wape_weekday_peaks": 0.4541660729666572
+      },
+      "baselines": {
+        "seasonal_naive": {
+          "mae": 0.8927526166972568,
+          "rmse": 2.0066814664506056,
+          "wape": 0.7555759252974702,
+          "bias": -0.002875865471071662,
+          "wape_weekday_peaks": 0.5763639717751233
+        },
+        "same_hour_4w": {
+          "mae": 0.7551918243469891,
+          "rmse": 1.6572037424112762,
+          "wape": 0.6391521579281574,
+          "bias": -0.014370861408344215,
+          "wape_weekday_peaks": 0.4809389510401434
+        }
+      },
+      "champion": {
+        "mae": 0.7091203845349922,
+        "rmse": 1.5620186153428584,
+        "wape": 0.6001598658702323,
+        "bias": -0.11068461463988154,
+        "wape_weekday_peaks": 0.4575916085594243
+      },
+      "psi": {
+        "temperature_c": 0.3391471179725293,
+        "precipitation_mm": 0.02322902116490902,
+        "lag_168h": 0.013254742414212966,
+        "mean_28d": 0.0781073839863431,
+        "same_hour_mean_4w": 0.01574297556702775
+      },
+      "monitoring": {
+        "max_psi": 0.3391471179725293,
+        "drifted_features": [
+          "temperature_c"
+        ],
+        "champion_wape_vs_own_test": 0.980012844334148,
+        "champion_version": 1,
+        "retrain_flag": true
+      },
+      "promoted": false,
+      "reason": "not 1% better than the champion (WAPE 0.6012 vs 0.6002)"
+    },
+    {
+      "target": "departures",
+      "month": "202611",
+      "version": 3,
+      "challenger": {
+        "mae": 0.6093244414424398,
+        "rmse": 1.2153930516851976,
+        "wape": 0.7211972574593282,
+        "bias": -0.017697521465478407,
+        "wape_weekday_peaks": 0.572512043392758
+      },
+      "baselines": {
+        "seasonal_naive": {
+          "mae": 0.8056537476900124,
+          "rmse": 1.7509839658077038,
+          "wape": 0.9535728977495058,
+          "bias": 0.16450530265785065,
+          "wape_weekday_peaks": 0.7850056452636572
+        },
+        "same_hour_4w": {
+          "mae": 0.7379120370288997,
+          "rmse": 1.4961315240036597,
+          "wape": 0.8733937146713675,
+          "bias": 0.2815557601507085,
+          "wape_weekday_peaks": 0.7280714126908616
+        }
+      },
+      "champion": {
+        "mae": 0.6171711892330988,
+        "rmse": 1.3176934626756056,
+        "wape": 0.7304846790720272,
+        "bias": -0.2163881218246817,
+        "wape_weekday_peaks": 0.6119980356587298
+      },
+      "psi": {
+        "temperature_c": 0.20199868582332486,
+        "precipitation_mm": 0.037733299917555245,
+        "lag_168h": 0.0015100982127523887,
+        "mean_28d": 0.03820168728897653,
+        "same_hour_mean_4w": 0.008742441560082838
+      },
+      "monitoring": {
+        "max_psi": 0.20199868582332486,
+        "drifted_features": [],
+        "champion_wape_vs_own_test": 1.1928227940431533,
+        "champion_version": 1,
+        "retrain_flag": false
+      },
+      "promoted": true,
+      "reason": "WAPE 0.7212 vs champion 0.7305"
+    },
+    {
+      "target": "arrivals",
+      "month": "202609",
+      "version": 1,
+      "challenger": {
+        "mae": 0.6720159288057503,
+        "rmse": 1.4600598745252518,
+        "wape": 0.6057264045566872,
+        "bias": -0.04487366890443356,
+        "wape_weekday_peaks": 0.44582673618684915
+      },
+      "baselines": {
+        "seasonal_naive": {
+          "mae": 0.8309100003449584,
+          "rmse": 1.8200896623439555,
+          "wape": 0.7489467220123439,
+          "bias": -0.020245479843912752,
+          "wape_weekday_peaks": 0.5749292472495942
+        },
+        "same_hour_4w": {
+          "mae": 0.7056652469915515,
+          "rmse": 1.4953854229424668,
+          "wape": 0.6360564602098188,
+          "bias": -0.03497090458194737,
+          "wape_weekday_peaks": 0.4760824915968693
+        }
+      },
+      "champion": null,
+      "psi": null,
+      "monitoring": {},
+      "promoted": true,
+      "reason": "first model"
+    },
+    {
+      "target": "arrivals",
+      "month": "202610",
+      "version": 2,
+      "challenger": {
+        "mae": 0.6875717897493372,
+        "rmse": 1.554085491426247,
+        "wape": 0.5857628428461141,
+        "bias": -0.03384700787501192,
+        "wape_weekday_peaks": 0.4333139360525817
+      },
+      "baselines": {
+        "seasonal_naive": {
+          "mae": 0.863853200390231,
+          "rmse": 2.115511129097376,
+          "wape": 0.7359422157892327,
+          "bias": -0.004916306571862245,
+          "wape_weekday_peaks": 0.5489994797013205
+        },
+        "same_hour_4w": {
+          "mae": 0.7323760205776975,
+          "rmse": 1.7809406614406063,
+          "wape": 0.6239328987047492,
+          "bias": -0.01621590220500722,
+          "wape_weekday_peaks": 0.45731402140448496
+        }
+      },
+      "champion": {
+        "mae": 0.6863414618410323,
+        "rmse": 1.5296234109871447,
+        "wape": 0.5847146899347443,
+        "bias": -0.10171651383904552,
+        "wape_weekday_peaks": 0.43549095495184836
+      },
+      "psi": {
+        "temperature_c": 0.3391471179725293,
+        "precipitation_mm": 0.02322902116490902,
+        "lag_168h": 0.0130537306641554,
+        "mean_28d": 0.07671947192598644,
+        "same_hour_mean_4w": 0.015165281969715241
+      },
+      "monitoring": {
+        "max_psi": 0.3391471179725293,
+        "drifted_features": [
+          "temperature_c"
+        ],
+        "champion_wape_vs_own_test": 0.9653536237984881,
+        "champion_version": 1,
+        "retrain_flag": true
+      },
+      "promoted": false,
+      "reason": "not 1% better than the champion (WAPE 0.5858 vs 0.5847)"
+    },
+    {
+      "target": "arrivals",
+      "month": "202611",
+      "version": 3,
+      "challenger": {
+        "mae": 0.5971143161058102,
+        "rmse": 1.1949590332879905,
+        "wape": 0.7135557133865468,
+        "bias": 0.022519344371930566,
+        "wape_weekday_peaks": 0.55370073951578
+      },
+      "baselines": {
+        "seasonal_naive": {
+          "mae": 0.7823313497109337,
+          "rmse": 1.7293801811621379,
+          "wape": 0.9348913420604108,
+          "bias": 0.16345922509832525,
+          "wape_weekday_peaks": 0.7533409904736167
+        },
+        "same_hour_4w": {
+          "mae": 0.7188629032110871,
+          "rmse": 1.4969967709523868,
+          "wape": 0.8590461120965915,
+          "bias": 0.2820059884281707,
+          "wape_weekday_peaks": 0.7044973605102481
+        }
+      },
+      "champion": {
+        "mae": 0.5985103116834121,
+        "rmse": 1.2770231531872733,
+        "wape": 0.7152239377003708,
+        "bias": -0.18898030922227702,
+        "wape_weekday_peaks": 0.5836030920393778
+      },
+      "psi": {
+        "temperature_c": 0.20199868582332486,
+        "precipitation_mm": 0.037733299917555245,
+        "lag_168h": 0.001608813982597563,
+        "mean_28d": 0.030822918552207056,
+        "same_hour_mean_4w": 0.008471474946410444
+      },
+      "monitoring": {
+        "max_psi": 0.20199868582332486,
+        "drifted_features": [],
+        "champion_wape_vs_own_test": 1.1808220863469883,
+        "champion_version": 1,
+        "retrain_flag": false
+      },
+      "promoted": false,
+      "reason": "not 1% better than the champion (WAPE 0.7136 vs 0.7152)"
+    }
+  ],
+  "chart_station": {
+    "station_id": "SF-J29",
+    "station_name": "San Francisco Caltrain Station - Townsend St"
+  },
+  "timings": {
+    "ingest_s": 3.7,
+    "ingest_and_weather_s": 6.4,
+    "dbt_build_s": 23.3,
+    "replay_s": 1632.4
+  },
+  "batch_forecast": {
+    "day": "2026-12-01",
+    "stations": 665,
+    "seconds": 3.13,
+    "top_drain": [
+      {
+        "station_id": "SF-J29",
+        "lowest_at": "2026-12-01 23:00:00",
+        "lowest_cumulative_net_flow": "-36.2591626903069",
+        "departures": "162.55802258944803",
+        "arrivals": "126.29885989914114",
+        "station_name": "San Francisco Caltrain Station - Townsend St",
+        "region": "san_francisco"
+      },
+      {
+        "station_id": "SF-E29-2",
+        "lowest_at": "2026-12-01 20:00:00",
+        "lowest_cumulative_net_flow": "-30.887063870570337",
+        "departures": "131.24296705915663",
+        "arrivals": "100.96231628086167",
+        "station_name": "Market St at Steuart St",
+        "region": "san_francisco"
+      },
+      {
+        "station_id": "SF-P30",
+        "lowest_at": "2026-12-01 23:00:00",
+        "lowest_cumulative_net_flow": "-28.47073423919328",
+        "departures": "110.03523078406319",
+        "arrivals": "81.56449654486991",
+        "station_name": "22nd St Caltrain Station",
+        "region": "san_francisco"
+      },
+      {
+        "station_id": "SF-K16",
+        "lowest_at": "2026-12-01 19:00:00",
+        "lowest_cumulative_net_flow": "-27.181520016378794",
+        "departures": "71.55911094604397",
+        "arrivals": "45.6097620156406",
+        "station_name": "Page St at Masonic Ave",
+        "region": "san_francisco"
+      },
+      {
+        "station_id": "SF-K18",
+        "lowest_at": "2026-12-01 20:00:00",
+        "lowest_cumulative_net_flow": "-26.512590665702103",
+        "departures": "60.05514781501983",
+        "arrivals": "35.071351420070506",
+        "station_name": "Broderick St at Oak St",
+        "region": "san_francisco"
+      }
+    ]
+  },
+  "synthetic": false
+}

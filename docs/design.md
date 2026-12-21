@@ -60,12 +60,16 @@ A model that can't beat those isn't worth deploying, and the registry gate enfor
 
 **The monthly lifecycle** (`lifecycle.py`). When a new month M arrives:
 1. **Monitor:** score the current champion on M, a month it has never seen. Compute the drift (PSI) of M's features against the champion's training data, using the profile saved with the model.
-2. **Challenge:** train a new model on the 6 months before M and score it on M.
+2. **Challenge:** train a new model on the 12 months before M and score it on M. It started at 6 months; the real-data run showed why that was wrong (below).
 3. **Gate:** the challenger becomes champion only if it beats the champion on M by at least 1% and beats the seasonal-naive baseline. Both are scored on the same unseen month.
 
 The model registered is exactly the one that was evaluated; nothing is refit after the gate. The trade-off: the champion never trained on the newest month. Refitting on everything after the gate would use one more month of data, but would ship a model nobody scored. Running the lifecycle over the last 3 months in order is also a rolling-origin backtest.
 
 **Serving.** The FastAPI service loads both champions from the MLflow registry by alias (`@champion`). It computes tomorrow's features from the warehouse with the same `features.build()`. A promotion only needs an API restart; no code changes.
+
+**Why 12 months of training, not 6.** With 6 months, a model tested on November had been trained on May–October: no cold weather, no short days, no Thanksgiving. On real November 2026, error rose 28% over October, and forecasts ran 18% high. Monitoring flagged both temperature drift (PSI 0.46) and the champion's error growing past 1.2× its own test error. A 12-month window cut November error by 7% and the bias to about 2%, with no loss in September or October. The cost: training takes about 2.5× longer. Both runs are in `results/`.
+
+**Drift on temperature is noisy.** Temperature shifts with the seasons every year, so its PSI alone isn't a reason to retrain; it was flagged in October too, when the champion's error was fine. The retrain flag needs drift *or* an error increase. If I ran this for real, I'd alert on error first and use drift to explain it.
 
 ## Limits, stated plainly
 
