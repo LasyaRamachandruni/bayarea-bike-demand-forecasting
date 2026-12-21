@@ -58,6 +58,9 @@ jobs:
           key: bronze-${{ github.run_id }}
           restore-keys: bronze-
 
+      - name: Image name (Docker needs lowercase; the GitHub owner has capitals)
+        run: echo "IMAGE=${IMAGE,,}" >> "$GITHUB_ENV"
+
       - name: Run the pipeline
         run: bikedemand run --months "$MONTHS" --last "$LAST" --train-months "$TRAIN_MONTHS" --results results 2>&1 | tee results-run.log
 
