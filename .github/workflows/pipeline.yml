@@ -50,7 +50,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements/dev.lock && pip install --no-deps -e .
       - name: Reuse months landed by earlier runs (the manifest skips files whose ETag hasn't changed)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             data/raw/manifest.json
