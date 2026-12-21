@@ -19,6 +19,8 @@ on:
 jobs:
   run:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # to publish results to the pipeline-results branch
     timeout-minutes: 90
     env:
       BIKEDEMAND_HOME: ${{ github.workspace }}/data
@@ -55,6 +57,16 @@ jobs:
           cp results-run.log results/ || true
           cat results/summary.md >> "$GITHUB_STEP_SUMMARY" || true
           python -c "import json; d = json.load(open('results/lifecycle.json')); print(json.dumps({'data': d['data'], 'timings': d.get('timings')}))" || true
+      - name: Publish results to the pipeline-results branch
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan pipeline-results
+          git rm -rq --cached .
+          git add -f results/
+          git commit -qm "Pipeline results, run ${{ github.run_id }}"
+          git push -f origin pipeline-results
       - uses: actions/upload-artifact@v4
         if: always()
         with:
