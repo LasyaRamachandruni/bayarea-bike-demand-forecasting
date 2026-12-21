@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-21",
+  "target_rate": 100.0,
+  "duration_s": 60.0,
+  "requests": 6000,
+  "achieved_rate": 100.0,
+  "errors": 0,
+  "all": {
+    "p50_ms": 3.6,
+    "p95_ms": 7.5,
+    "p99_ms": 8.5
+  },
+  "routes": {
+    "at_risk": {
+      "requests": 608,
+      "errors": 0,
+      "p50_ms": 7.5,
+      "p95_ms": 8.7,
+      "p99_ms": 9.1
+    },
+    "forecast": {
+      "requests": 4787,
+      "errors": 0,
+      "p50_ms": 3.5,
+      "p95_ms": 4.0,
+      "p99_ms": 4.2
+    },
+    "forecast_past_day": {
+      "requests": 605,
+      "errors": 0,
+      "p50_ms": 3.6,
+      "p95_ms": 4.0,
+      "p99_ms": 4.3
+    }
+  },
+  "bundle": {
+    "forecast_day": "2026-12-01",
+    "stations": 665,
+    "models": {
+      "departures": "3",
+      "arrivals": "1"
+    }
+  }
+}

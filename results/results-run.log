@@ -1,0 +1,155 @@
+[0m23:06:19  Running with dbt=1.10.13
+[0m23:06:19  Registered adapter: duckdb=1.10.0
+[0m23:06:19  Unable to do partial parsing because saved manifest not found. Starting full parse.
+[0m23:06:20  Found 9 models, 18 data tests, 490 macros
+[0m23:06:20  
+[0m23:06:20  Concurrency: 2 threads (target='local')
+[0m23:06:20  
+[0m23:06:20  1 of 27 START sql view model staging.stg_trips ................................. [RUN]
+[0m23:06:20  2 of 27 START sql view model staging.stg_weather ............................... [RUN]
+[0m23:06:20  1 of 27 OK created sql view model staging.stg_trips ............................ [[32mOK[0m in 0.13s]
+[0m23:06:20  2 of 27 OK created sql view model staging.stg_weather .......................... [[32mOK[0m in 0.13s]
+[0m23:06:20  3 of 27 START sql table model silver.trips_checked ............................. [RUN]
+[0m23:06:29  3 of 27 OK created sql table model silver.trips_checked ........................ [[32mOK[0m in 8.68s]
+[0m23:06:29  4 of 27 START test quarantine_rate_below_5_percent ............................. [RUN]
+[0m23:06:29  4 of 27 PASS quarantine_rate_below_5_percent ................................... [[32mPASS[0m in 0.04s]
+[0m23:06:29  5 of 27 START sql table model silver.trips ..................................... [RUN]
+[0m23:06:29  6 of 27 START sql table model silver.trips_quarantine .......................... [RUN]
+[0m23:06:29  6 of 27 OK created sql table model silver.trips_quarantine ..................... [[32mOK[0m in 0.13s]
+[0m23:06:29  7 of 27 START test not_null_trips_quarantine_rules_broken ...................... [RUN]
+[0m23:06:29  7 of 27 PASS not_null_trips_quarantine_rules_broken ............................ [[32mPASS[0m in 0.04s]
+[0m23:06:35  5 of 27 OK created sql table model silver.trips ................................ [[32mOK[0m in 5.80s]
+[0m23:06:35  8 of 27 START test data_is_recent .............................................. [RUN]
+[0m23:06:35  9 of 27 START test every_bronze_row_accounted_for .............................. [RUN]
+[0m23:06:35  8 of 27 PASS data_is_recent .................................................... [[32mPASS[0m in 0.03s]
+[0m23:06:35  10 of 27 START test not_null_trips_ride_id ..................................... [RUN]
+[0m23:06:35  9 of 27 PASS every_bronze_row_accounted_for .................................... [[32mPASS[0m in 0.04s]
+[0m23:06:35  11 of 27 START test not_null_trips_started_at .................................. [RUN]
+[0m23:06:35  10 of 27 PASS not_null_trips_ride_id ........................................... [[32mPASS[0m in 0.03s]
+[0m23:06:35  12 of 27 START test unique_trips_ride_id ....................................... [RUN]
+[0m23:06:35  11 of 27 PASS not_null_trips_started_at ........................................ [[32mPASS[0m in 0.02s]
+[0m23:06:35  13 of 27 START test value_between_trips_duration_s__86400__1 ................... [RUN]
+[0m23:06:35  13 of 27 PASS value_between_trips_duration_s__86400__1 ......................... [[32mPASS[0m in 0.02s]
+[0m23:06:35  12 of 27 PASS unique_trips_ride_id ............................................. [[32mPASS[0m in 0.35s]
+[0m23:06:35  14 of 27 START sql table model silver.dim_station .............................. [RUN]
+[0m23:06:36  14 of 27 OK created sql table model silver.dim_station ......................... [[32mOK[0m in 0.66s]
+[0m23:06:36  15 of 27 START test not_null_dim_station_station_id ............................ [RUN]
+[0m23:06:36  16 of 27 START test unique_combination_dim_station_station_id__version ......... [RUN]
+[0m23:06:36  15 of 27 PASS not_null_dim_station_station_id .................................. [[32mPASS[0m in 0.02s]
+[0m23:06:36  16 of 27 PASS unique_combination_dim_station_station_id__version ............... [[32mPASS[0m in 0.02s]
+[0m23:06:36  17 of 27 START sql table model silver.stations ................................. [RUN]
+[0m23:06:36  17 of 27 OK created sql table model silver.stations ............................ [[32mOK[0m in 0.20s]
+[0m23:06:36  18 of 27 START test accepted_values_stations_region__san_francisco__east_bay__san_jose  [RUN]
+[0m23:06:36  19 of 27 START test not_null_stations_region ................................... [RUN]
+[0m23:06:36  19 of 27 PASS not_null_stations_region ......................................... [[32mPASS[0m in 0.02s]
+[0m23:06:36  20 of 27 START test not_null_stations_station_id ............................... [RUN]
+[0m23:06:36  18 of 27 PASS accepted_values_stations_region__san_francisco__east_bay__san_jose  [[32mPASS[0m in 0.03s]
+[0m23:06:36  21 of 27 START test unique_stations_station_id ................................. [RUN]
+[0m23:06:36  20 of 27 PASS not_null_stations_station_id ..................................... [[32mPASS[0m in 0.02s]
+[0m23:06:36  21 of 27 PASS unique_stations_station_id ....................................... [[32mPASS[0m in 0.02s]
+[0m23:06:36  22 of 27 START sql table model gold.station_hour ............................... [RUN]
+[0m23:06:40  22 of 27 OK created sql table model gold.station_hour .......................... [[32mOK[0m in 3.53s]
+[0m23:06:40  23 of 27 START test not_null_station_hour_arrivals ............................. [RUN]
+[0m23:06:40  24 of 27 START test not_null_station_hour_departures ........................... [RUN]
+[0m23:06:40  23 of 27 PASS not_null_station_hour_arrivals ................................... [[32mPASS[0m in 0.02s]
+[0m23:06:40  25 of 27 START test station_hour_matches_trips ................................. [RUN]
+[0m23:06:40  24 of 27 PASS not_null_station_hour_departures ................................. [[32mPASS[0m in 0.02s]
+[0m23:06:40  26 of 27 START test unique_combination_station_hour_station_id__hour ........... [RUN]
+[0m23:06:40  25 of 27 PASS station_hour_matches_trips ....................................... [[32mPASS[0m in 0.10s]
+[0m23:06:40  26 of 27 PASS unique_combination_station_hour_station_id__hour ................. [[32mPASS[0m in 0.32s]
+[0m23:06:40  27 of 27 START sql table model gold.daily_system ............................... [RUN]
+[0m23:06:41  27 of 27 OK created sql table model gold.daily_system .......................... [[32mOK[0m in 0.38s]
+[0m23:06:41  
+[0m23:06:41  Finished running 7 table models, 18 data tests, 2 view models in 0 hours 0 minutes and 20.42 seconds (20.42s).
+[0m23:06:41  
+[0m23:06:41  [32mCompleted successfully[0m
+[0m23:06:41  
+[0m23:06:41  Done. PASS=27 WARN=0 ERROR=0 SKIP=0 NO-OP=0 TOTAL=27
+2026/12/21 23:06:41 INFO mlflow.store.db.utils: Creating initial MLflow database tables...
+2026/12/21 23:06:41 INFO mlflow.store.db.utils: Updating database tables
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 451aebb31d03, add metric step
+INFO  [alembic.runtime.migration] Running upgrade 451aebb31d03 -> 90e64c465722, migrate user column to tags
+INFO  [alembic.runtime.migration] Running upgrade 90e64c465722 -> 181f10493468, allow nulls for metric values
+INFO  [alembic.runtime.migration] Running upgrade 181f10493468 -> df50e92ffc5e, Add Experiment Tags Table
+INFO  [alembic.runtime.migration] Running upgrade df50e92ffc5e -> 7ac759974ad8, Update run tags with larger limit
+INFO  [alembic.runtime.migration] Running upgrade 7ac759974ad8 -> 89d4b8295536, create latest metrics table
+INFO  [89d4b8295536_create_latest_metrics_table_py] Migration complete!
+INFO  [alembic.runtime.migration] Running upgrade 89d4b8295536 -> 2b4d017a5e9b, add model registry tables to db
+INFO  [2b4d017a5e9b_add_model_registry_tables_to_db_py] Adding registered_models and model_versions tables to database.
+INFO  [2b4d017a5e9b_add_model_registry_tables_to_db_py] Migration complete!
+INFO  [alembic.runtime.migration] Running upgrade 2b4d017a5e9b -> cfd24bdc0731, Update run status constraint with killed
+INFO  [alembic.runtime.migration] Running upgrade cfd24bdc0731 -> 0a8213491aaa, drop_duplicate_killed_constraint
+INFO  [alembic.runtime.migration] Running upgrade 0a8213491aaa -> 728d730b5ebd, add registered model tags table
+INFO  [alembic.runtime.migration] Running upgrade 728d730b5ebd -> 27a6a02d2cf1, add model version tags table
+INFO  [alembic.runtime.migration] Running upgrade 27a6a02d2cf1 -> 84291f40a231, add run_link to model_version
+INFO  [alembic.runtime.migration] Running upgrade 84291f40a231 -> a8c4a736bde6, allow nulls for run_id
+INFO  [alembic.runtime.migration] Running upgrade a8c4a736bde6 -> 39d1c3be5f05, add_is_nan_constraint_for_metrics_tables_if_necessary
+INFO  [alembic.runtime.migration] Running upgrade 39d1c3be5f05 -> c48cb773bb87, reset_default_value_for_is_nan_in_metrics_table_for_mysql
+INFO  [alembic.runtime.migration] Running upgrade c48cb773bb87 -> bd07f7e963c5, create index on run_uuid
+INFO  [alembic.runtime.migration] Running upgrade bd07f7e963c5 -> 0c779009ac13, add deleted_time field to runs table
+INFO  [alembic.runtime.migration] Running upgrade 0c779009ac13 -> cc1f77228345, change param value length to 500
+INFO  [alembic.runtime.migration] Running upgrade cc1f77228345 -> 97727af70f4d, Add creation_time and last_update_time to experiments table
+INFO  [alembic.runtime.migration] Running upgrade 97727af70f4d -> 3500859a5d39, Add Model Aliases table
+INFO  [alembic.runtime.migration] Running upgrade 3500859a5d39 -> 7f2a7d5fae7d, add datasets inputs input_tags tables
+INFO  [alembic.runtime.migration] Running upgrade 7f2a7d5fae7d -> 2d6e25af4d3e, increase max param val length from 500 to 8000
+INFO  [alembic.runtime.migration] Running upgrade 2d6e25af4d3e -> acf3f17fdcc7, add storage location field to model versions
+INFO  [alembic.runtime.migration] Running upgrade acf3f17fdcc7 -> 867495a8f9d4, add trace tables
+INFO  [alembic.runtime.migration] Running upgrade 867495a8f9d4 -> 5b0e9adcef9c, add cascade deletion to trace tables foreign keys
+INFO  [alembic.runtime.migration] Running upgrade 5b0e9adcef9c -> 4465047574b1, increase max dataset schema size
+INFO  [alembic.runtime.migration] Running upgrade 4465047574b1 -> f5a4f2784254, increase run tag value limit to 8000
+INFO  [alembic.runtime.migration] Running upgrade f5a4f2784254 -> 0584bdc529eb, add cascading deletion to datasets from experiments
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/mlflow/types/utils.py:452: UserWarning: Hint: Inferred schema contains integer column(s). Integer columns in Python cannot represent missing values. If your input data contains missing values at inference time, it will be encoded as floats and will cause a schema enforcement error. The best way to avoid this problem is to infer the model schema based on a realistic data sample (training dataset) that includes missing values. Alternatively, you can declare integer columns as doubles (float64) whenever these columns may have missing values. See `Handling Integers With Missing Values <https://www.mlflow.org/docs/latest/models.html#handling-integers-with-missing-values>`_ for more details.
+  warnings.warn(
+Successfully registered model 'bike-departures'.
+Created version '1' of model 'bike-departures'.
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/mlflow/types/utils.py:452: UserWarning: Hint: Inferred schema contains integer column(s). Integer columns in Python cannot represent missing values. If your input data contains missing values at inference time, it will be encoded as floats and will cause a schema enforcement error. The best way to avoid this problem is to infer the model schema based on a realistic data sample (training dataset) that includes missing values. Alternatively, you can declare integer columns as doubles (float64) whenever these columns may have missing values. See `Handling Integers With Missing Values <https://www.mlflow.org/docs/latest/models.html#handling-integers-with-missing-values>`_ for more details.
+  warnings.warn(
+Registered model 'bike-departures' already exists. Creating a new version of this model...
+Created version '2' of model 'bike-departures'.
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/mlflow/types/utils.py:452: UserWarning: Hint: Inferred schema contains integer column(s). Integer columns in Python cannot represent missing values. If your input data contains missing values at inference time, it will be encoded as floats and will cause a schema enforcement error. The best way to avoid this problem is to infer the model schema based on a realistic data sample (training dataset) that includes missing values. Alternatively, you can declare integer columns as doubles (float64) whenever these columns may have missing values. See `Handling Integers With Missing Values <https://www.mlflow.org/docs/latest/models.html#handling-integers-with-missing-values>`_ for more details.
+  warnings.warn(
+Registered model 'bike-departures' already exists. Creating a new version of this model...
+Created version '3' of model 'bike-departures'.
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/mlflow/types/utils.py:452: UserWarning: Hint: Inferred schema contains integer column(s). Integer columns in Python cannot represent missing values. If your input data contains missing values at inference time, it will be encoded as floats and will cause a schema enforcement error. The best way to avoid this problem is to infer the model schema based on a realistic data sample (training dataset) that includes missing values. Alternatively, you can declare integer columns as doubles (float64) whenever these columns may have missing values. See `Handling Integers With Missing Values <https://www.mlflow.org/docs/latest/models.html#handling-integers-with-missing-values>`_ for more details.
+  warnings.warn(
+Successfully registered model 'bike-arrivals'.
+Created version '1' of model 'bike-arrivals'.
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/mlflow/types/utils.py:452: UserWarning: Hint: Inferred schema contains integer column(s). Integer columns in Python cannot represent missing values. If your input data contains missing values at inference time, it will be encoded as floats and will cause a schema enforcement error. The best way to avoid this problem is to infer the model schema based on a realistic data sample (training dataset) that includes missing values. Alternatively, you can declare integer columns as doubles (float64) whenever these columns may have missing values. See `Handling Integers With Missing Values <https://www.mlflow.org/docs/latest/models.html#handling-integers-with-missing-values>`_ for more details.
+  warnings.warn(
+Registered model 'bike-arrivals' already exists. Creating a new version of this model...
+Created version '2' of model 'bike-arrivals'.
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/mlflow/types/utils.py:452: UserWarning: Hint: Inferred schema contains integer column(s). Integer columns in Python cannot represent missing values. If your input data contains missing values at inference time, it will be encoded as floats and will cause a schema enforcement error. The best way to avoid this problem is to infer the model schema based on a realistic data sample (training dataset) that includes missing values. Alternatively, you can declare integer columns as doubles (float64) whenever these columns may have missing values. See `Handling Integers With Missing Values <https://www.mlflow.org/docs/latest/models.html#handling-integers-with-missing-values>`_ for more details.
+  warnings.warn(
+Registered model 'bike-arrivals' already exists. Creating a new version of this model...
+Created version '3' of model 'bike-arrivals'.
+weather san_francisco: 12,048 hours 2025-08-01..2026-12-15
+weather east_bay: 12,048 hours 2025-08-01..2026-12-15
+weather san_jose: 12,048 hours 2025-08-01..2026-12-15
+departures 202609: challenger v1 WAPE 0.612 | seasonal naive 0.774 | champion nan -> PROMOTED (first model)
+departures 202610: challenger v2 WAPE 0.601 | seasonal naive 0.756 | champion 0.600 -> kept champion (not 1% better than the champion (WAPE 0.6012 vs 0.6002))
+departures 202611: challenger v3 WAPE 0.721 | seasonal naive 0.954 | champion 0.730 -> PROMOTED (WAPE 0.7212 vs champion 0.7305)
+arrivals 202609: challenger v1 WAPE 0.606 | seasonal naive 0.749 | champion nan -> PROMOTED (first model)
+arrivals 202610: challenger v2 WAPE 0.586 | seasonal naive 0.736 | champion 0.585 -> kept champion (not 1% better than the champion (WAPE 0.5858 vs 0.5847))
+arrivals 202611: challenger v3 WAPE 0.714 | seasonal naive 0.935 | champion 0.715 -> kept champion (not 1% better than the champion (WAPE 0.7136 vs 0.7152))
+forecast for 2026-12-01: 665 stations x 24 h in 3.2 s -> /home/runner/work/bayarea-bike-demand-forecasting/bayarea-bike-demand-forecasting/data/predictions/forecast_2026-12-01.parquet
+station_id                                 station_name        region  lowest_cumulative_net_flow           lowest_at
+    SF-J29 San Francisco Caltrain Station - Townsend St san_francisco                  -36.259163 2026-12-01 23:00:00
+  SF-E29-2                      Market St at Steuart St san_francisco                  -30.887064 2026-12-01 20:00:00
+    SF-P30                     22nd St Caltrain Station san_francisco                  -28.470734 2026-12-01 23:00:00
+    SF-K16                       Page St at Masonic Ave san_francisco                  -27.181520 2026-12-01 19:00:00
+    SF-K18                       Broderick St at Oak St san_francisco                  -26.512591 2026-12-01 20:00:00
+bundle -> /home/runner/work/bayarea-bike-demand-forecasting/bayarea-bike-demand-forecasting/data/serving: forecast day 2026-12-01, 665 stations, departures v3, arrivals v1
+Data: 16 months (202508 to 202611), 7,825,326 raw rows, 7,822,892 valid trips, 2,434 quarantined (longer_than_24h 2,240, ends_before_start 145, duplicate 35, outside_bay_area 17), 685 stations, 7,312,080 station-hours.
+
+| target | test month | LightGBM WAPE | same hour last week | 4-week same-hour mean | weekday peaks WAPE | champion before | gate |
+|---|---|---|---|---|---|---|---|
+| departures | 2026-09 | **0.612** | 0.774 | 0.654 | 0.462 | - | promoted: first model |
+| departures | 2026-10 | **0.601** | 0.756 | 0.639 | 0.454 | 0.600 | rejected: not 1% better than the champion (WAPE 0.6012 vs 0.6002) |
+| departures | 2026-11 | **0.721** | 0.954 | 0.873 | 0.573 | 0.730 | promoted: WAPE 0.7212 vs champion 0.7305 |
+| arrivals | 2026-09 | **0.606** | 0.749 | 0.636 | 0.446 | - | promoted: first model |
+| arrivals | 2026-10 | **0.586** | 0.736 | 0.624 | 0.433 | 0.585 | rejected: not 1% better than the champion (WAPE 0.5858 vs 0.5847) |
+| arrivals | 2026-11 | **0.714** | 0.935 | 0.859 | 0.554 | 0.715 | rejected: not 1% better than the champion (WAPE 0.7136 vs 0.7152) |
