@@ -1,0 +1,69 @@
+name: Collect live station data
+
+# Runs the streaming pipeline on the live Bay Wheels feed for almost 6 hours
+# (the GitHub-hosted job limit), every 6 hours. Kafka (Redpanda) and the
+# Iceberg lake live for one run; every hour the run exports what it committed
+# to Parquet and uploads it to the `live-events` release, which is the durable
+# history the model trains on. Each hourly chunk restarts the collector and the
+# processor, so restart handling (offsets from the table, republished
+# snapshots marked as duplicates) is exercised every hour.
+on:
+  schedule:
+    - cron: "7 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      chunks:
+        description: hours to collect (max 5)
+        default: "5"
+      chunk_minutes:
+        default: "60"
+
+concurrency:
+  group: collect-live
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions:
+      contents: write # release uploads
+    env:
+      KAFKA_BOOTSTRAP: localhost:9092
+      REDIS_URL: redis://localhost:6379/0
+      BIKESTREAM_HOME: data/stream
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      CHUNKS: ${{ inputs.chunks || '5' }}
+      CHUNK_MINUTES: ${{ inputs.chunk_minutes || '60' }}
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start Redpanda
+        run: |
+          docker run -d --name redpanda -p 9092:9092 docker.redpanda.com/redpandadata/redpanda:v24.2.18 \
+            redpanda start --mode dev-container --smp 1 --memory 1G \
+            --kafka-addr 0.0.0.0:9092 --advertise-kafka-addr localhost:9092
+          for i in $(seq 30); do docker exec redpanda rpk cluster health 2>/dev/null | grep -q 'Healthy:.*true' && break; sleep 2; done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements/dev.lock && pip install --no-deps -e .
+      - name: Release for the exported events
+        run: gh release view live-events >/dev/null 2>&1 || gh release create live-events --title "Live station events" --notes "Hourly Parquet exports of bike.status_events from the collect-live workflow."
+      - name: Collect, in hourly chunks
+        run: |
+          for i in $(seq "$CHUNKS"); do
+            start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            bikestream run --minutes "$CHUNK_MINUTES" --interval 30 --metrics-port 0 | tee -a collect.log
+            f="events-$(date -u -d "$start" +%Y%m%dT%H%M%SZ).parquet"
+            bikestream export --out "export/$f" --since "$start" | tee -a collect.log
+            gh release upload live-events "export/$f" --clobber
+            echo "::notice title=chunk $i::$(tail -3 collect.log | tr '\n' ' ' | cut -c1-900)"
+          done
+      - name: Topic and lag at the end
+        if: always()
+        run: docker exec redpanda rpk topic describe bike.station_status -p || true

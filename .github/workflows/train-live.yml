@@ -1,0 +1,62 @@
+name: Train on live data
+
+# Rebuild the lake from every exported hour, train the "empty in 30 minutes"
+# model, and publish its evaluation to the stream-results branch.
+on:
+  schedule:
+    - cron: "41 13 * * *" # daily
+  workflow_dispatch:
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      BIKESTREAM_HOME: data/stream
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements/dev.lock && pip install --no-deps -e .
+      - name: Download every exported hour
+        run: |
+          mkdir -p export
+          gh release download live-events -p 'events-*.parquet' -D export
+          ls export | wc -l
+      - name: Load (idempotent) and train
+        run: |
+          bikestream load export/*.parquet | tee load.json
+          bikestream train | tee train.log
+      - name: Report
+        if: always()
+        run: |
+          mkdir -p stream-results
+          cp data/stream/model/model.json stream-results/ 2>/dev/null || true
+          cp load.json train.log stream-results/ 2>/dev/null || true
+          python - <<'EOF2'
+          import json, glob
+          for f in glob.glob("stream-results/model.json"):
+              m = json.load(open(f))
+              print("::notice title=data::" + json.dumps(m["data"]))
+              print("::notice title=metrics::" + json.dumps(m["metrics"]))
+              print("::notice title=calibration::" + json.dumps(m["calibration"]))
+              print("::notice title=importance::" + json.dumps(dict(list(m["importance"].items())[:10])))
+          EOF2
+      - name: Publish to the stream-results branch
+        if: success()
+        run: |
+          dir=$(mktemp -d)
+          git worktree add --detach "$dir"
+          cd "$dir"
+          git checkout --orphan stream-results
+          git rm -rqf --cached . >/dev/null 2>&1 || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r "$GITHUB_WORKSPACE/stream-results" .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" add -f stream-results/
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Stream model results, run ${{ github.run_id }}"
+          git push -f origin HEAD:refs/heads/stream-results

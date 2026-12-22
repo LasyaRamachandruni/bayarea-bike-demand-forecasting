@@ -1,5 +1,7 @@
 # docker compose --profile pipeline run --rm pipeline   # real data -> data/serving bundle
 # docker compose up api mlflow                         # API on :8000 (serving data/serving), MLflow UI on :5000
+# docker compose --profile stream up                   # live feed -> Redpanda -> Iceberg + Redis; risk API on :8100
+#   (the risk API needs a trained model in data/stream/model: run `bikestream train` after a few days)
 services:
   pipeline:
     build: {context: ., dockerfile: docker/pipeline.Dockerfile}
@@ -18,3 +20,33 @@ services:
     command: ["mlflow", "ui", "--backend-store-uri", "sqlite:////data/mlflow.db", "--host", "0.0.0.0", "--port", "5000"]
     ports: ["5000:5000"]
     volumes: ["./data:/data"]
+
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.2.18
+    command: ["redpanda", "start", "--mode", "dev-container", "--smp", "1", "--memory", "1G",
+              "--kafka-addr", "0.0.0.0:9092", "--advertise-kafka-addr", "redpanda:9092"]
+    profiles: [stream]
+  redis:
+    image: redis:7.4-alpine
+    profiles: [stream]
+  stream:
+    build: {context: ., dockerfile: docker/pipeline.Dockerfile}
+    command: ["sh", "-c", "pip install -q --no-deps -e . >/dev/null; while true; do bikestream run --minutes 60 --metrics-port 9100; done"]
+    environment:
+      KAFKA_BOOTSTRAP: redpanda:9092
+      REDIS_URL: redis://redis:6379/0
+      BIKESTREAM_HOME: /data/stream
+    volumes: ["./data:/data"]
+    depends_on: [redpanda, redis]
+    profiles: [stream]
+  risk-api:
+    build: {context: ., dockerfile: docker/pipeline.Dockerfile}
+    command: ["uvicorn", "bikestream.api:create_app", "--factory", "--host", "0.0.0.0", "--port", "8100"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      BIKESTREAM_HOME: /data/stream
+      MODEL_DIR: /data/stream/model
+    ports: ["8100:8100"]
+    volumes: ["./data:/data"]
+    depends_on: [redis]
+    profiles: [stream]

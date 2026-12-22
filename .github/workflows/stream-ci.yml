@@ -1,0 +1,51 @@
+name: Stream CI
+
+# The streaming side against real infrastructure: Redpanda (Kafka API) and Redis.
+on:
+  push:
+    paths: ["src/bikestream/**", "tests/test_stream.py", ".github/workflows/stream-ci.yml", "pyproject.toml"]
+  pull_request:
+    paths: ["src/bikestream/**", "tests/test_stream.py"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start Redpanda
+        run: |
+          docker run -d --name redpanda -p 9092:9092 docker.redpanda.com/redpandadata/redpanda:v24.2.18 \
+            redpanda start --mode dev-container --smp 1 --memory 1G \
+            --kafka-addr 0.0.0.0:9092 --advertise-kafka-addr localhost:9092
+          for i in $(seq 30); do docker exec redpanda rpk cluster health 2>/dev/null | grep -q 'Healthy:.*true' && break; sleep 2; done
+          docker exec redpanda rpk cluster health
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements/dev.lock && pip install --no-deps -e .
+      - name: Stream tests, including exactly-once against a real broker
+        env:
+          KAFKA_BOOTSTRAP: localhost:9092
+          REDIS_URL: redis://localhost:6379/0
+        run: pytest -q tests/test_stream.py -rs
+      - name: Live smoke test (2 minutes of the real feed through Redpanda into Iceberg)
+        env:
+          KAFKA_BOOTSTRAP: localhost:9092
+          REDIS_URL: redis://localhost:6379/0
+          BIKESTREAM_HOME: data/stream
+        run: |
+          bikestream run --minutes 2 --interval 20 | tee smoke.log
+          python - <<'EOF2'
+          import json
+          lines = [json.loads(l) for l in open("smoke.log") if l.startswith("{")]
+          summary = {l["summary"]: l for l in lines if "summary" in l}
+          print(summary)
+          totals = summary["processor"]["events"]
+          print("events by issue:", totals)
+          assert totals.get("ok", 0) > 100, "too few live events"
+          EOF2
