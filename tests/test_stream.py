@@ -225,6 +225,8 @@ def test_export_and_load_are_idempotent(trained, tmp_path):
 
     out = tmp_path / "events.parquet"
     n = export(trained["lake"], out, None)
+    assert export(trained["lake"], tmp_path / "since.parquet", "2000-01-01T00:00:00Z") == n  # the workflow's format
+    assert export(trained["lake"], tmp_path / "none.parquet", "2999-01-01T00:00:00Z") == 0
     fresh = Lake(Settings(home=tmp_path / "fresh"))
     first = load(fresh, [out])
     again = load(fresh, [out])
