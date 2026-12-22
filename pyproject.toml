@@ -30,10 +30,18 @@ pipeline = [
   "scikit-learn==1.7.2",
   "matplotlib==3.10.7",
 ]
-dev = ["bikedemand[pipeline]", "pytest==8.3.5", "pytest-cov==6.1.1", "ruff==0.14.1", "mypy==1.15.0", "httpx==0.28.1"]
+# The streaming side: Kafka, Iceberg, Redis.
+stream = [
+  "pyiceberg[sql-sqlite,pyarrow,pyiceberg-core]==0.12.0",
+  "confluent-kafka==2.12.2",
+  "redis==5.2.1",
+  "scikit-learn==1.7.2",
+]
+dev = ["bikedemand[pipeline,stream]", "pytest==8.3.5", "pytest-cov==6.1.1", "ruff==0.14.1", "mypy==1.15.0", "httpx==0.28.1"]
 
 [project.scripts]
 bikedemand = "bikedemand.cli:main"
+bikestream = "bikestream.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -50,7 +58,7 @@ target-version = "py311"
 select = ["E", "F", "I", "B", "UP"]
 
 [tool.mypy]
-files = ["src/bikedemand"]
+files = ["src/bikedemand", "src/bikestream"]
 python_version = "3.12"
 ignore_missing_imports = true
 check_untyped_defs = true
