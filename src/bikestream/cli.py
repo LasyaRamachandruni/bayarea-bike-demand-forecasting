@@ -19,7 +19,7 @@ import json
 import logging
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pyarrow as pa
@@ -63,7 +63,7 @@ def export(lake: Lake, out: Path, since: str | None) -> int:
         rows = EVENTS_ARROW.empty_table()
     elif since:
         # pyiceberg wants "+00:00", not "Z"
-        when = datetime.fromisoformat(since.replace("Z", "+00:00")).astimezone(timezone.utc).isoformat()
+        when = datetime.fromisoformat(since.replace("Z", "+00:00")).astimezone(UTC).isoformat()
         rows = t.scan(row_filter=f"processed_at >= '{when}'").to_arrow()
     else:
         rows = t.scan().to_arrow()
