@@ -65,3 +65,16 @@ python scripts/loadtest.py --rate 100 --duration 60
 
 To force a specific model into production, move the alias in MLflow, then export and build:
 `mlflow.MlflowClient().set_registered_model_alias("bike-departures", "champion", "<version>")`. Record why in the version's tags.
+
+## Streaming side
+
+| What | Where | When |
+|---|---|---|
+| Collection: live feed → Redpanda → Iceberg + Redis | `collect-live` workflow | every 6 hours, hourly chunks |
+| Durable history | `live-events` release, one Parquet file per hour | after each chunk |
+| Model training | `train-live` workflow; results on the `stream-results` branch | daily |
+
+- **The processor restarted.** Nothing to do. It resumes from the offsets in the Iceberg snapshot. Expect one burst of `duplicate` events: the collector republishes the current snapshot when it starts.
+- **`stream_consumer_lag_messages` keeps growing.** The processor can't keep up. Check `stream_commit_seconds`. Many small Iceberg commits are the usual cause; raise `batch_max_seconds`, and compact the table.
+- **`stream_event_age_seconds` above 10 minutes.** The feed or the collector stopped. Check the collector's `poll_errors` in its summary line. The risk API reports `stale: true` in `/readyz` rather than going unready.
+- **Many `too_late` events.** One partition is far behind the others, or the collector clock is off. Compare `collected_at` with `event_time` in bronze.

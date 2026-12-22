@@ -55,6 +55,28 @@ flowchart LR
 - **Supply chain:** hashed lockfiles, Dependabot, a vulnerability scan of the image, ruff, mypy and 92% test coverage in CI.
 - **[Runbook](docs/runbook.md)** with service levels, alerts and what to do for each.
 
+## Real time: will this station run out of bikes in 30 minutes?
+
+The batch side can't see dock counts. The streaming side reads Bay Wheels' live feed and answers the operational question ([design](docs/streaming.md)):
+- **Pipeline:** collector → Kafka (Redpanda) → micro-batch processor → Apache Iceberg, plus a Redis online store that the risk API reads.
+- **Exactly once without Kafka transactions:** the processor stores its Kafka offsets in the Iceberg snapshot, in the same commit as the data. A crash-and-restart test checks that every message lands once, against a real broker in CI.
+- **Handles messy event streams:**
+  - duplicates from collector restarts;
+  - out-of-order reports, using per-partition watermarks;
+  - invalid events.
+
+  All of them land in bronze with an `issue` label, never silently dropped.
+- **One feature function for training and serving,** checked minute by minute. Labels are defined only where the past hour and the next 30 minutes are known, so collector gaps don't become fake data.
+- **Free continuous collection:** GitHub Actions runs the whole stack every 6 hours on the live feed, exports each hour to Parquet, and retrains daily.
+
+```bash
+bikestream simulate --days 4          # the whole thing on a simulated feed, no network
+docker compose --profile stream up    # live feed -> Redpanda -> Iceberg + Redis; risk API on :8100
+curl "localhost:8100/v1/risk?limit=10"
+```
+
+Live collection started on 2026-12-21. The model's numbers on real stations will be added here once there are a few days of history.
+
 ## Results on real data
 
 From the [`Pipeline on real data`](.github/workflows/pipeline.yml) workflow on GitHub Actions, 2026-12-21, on 2 CPUs. It used 16 months of Bay Wheels trips (Aug 2025 – Nov 2026) and hourly weather for three regions.
@@ -163,6 +185,8 @@ The [`Pipeline on real data`](.github/workflows/pipeline.yml) workflow runs the 
 | `scripts/loadtest.py` | Fixed-rate load test, run against every new image |
 | `requirements/*.lock` | Hashed lockfiles: serve (image), pipeline, dev |
 | `docs/runbook.md` | How it runs, service levels, alerts and what to do |
+| `src/bikestream/` | Real time: GBFS collector, Kafka, exactly-once processor into Iceberg, online store, model, risk API |
+| `docs/streaming.md` | The streaming design: exactly once, watermarks, gaps, evaluation |
 | `src/bikedemand/synthetic.py` | Fake data in the exact Bay Wheels format, for tests and the demo |
 | `docs/design.md` | Why each choice, and the limits |
 | `docs/interview-notes.md` | Questions this project answers |
