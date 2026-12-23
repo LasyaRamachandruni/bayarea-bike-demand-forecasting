@@ -75,5 +75,6 @@ Kafka, Iceberg and Redis all run inside a GitHub Actions job (`collect-live`). A
 ## Status
 
 - **Done:** the pipeline, the tests (exactly once against Redpanda included) and the live smoke test in CI.
-- **In progress:** collection on the live feed began on 2026-12-21. The model needs a few days of history before its numbers mean anything.
+- **First result (2026-12-23, ~1 day of data):** average precision 0.245 against 0.153 for "fewest bikes first", and precision@20 0.228 against 0.188, on 180 positives in one afternoon. Full table in the README. A refresh with ~3 days of data follows on 2026-12-24.
+- **Gaps:** GitHub's scheduler skipped some 6-hourly collection runs, so about 14 of the first 24 hours were collected. The coverage rules keep those gaps out of the labels.
 - The numbers in tests and in `bikestream simulate` come from a simulated feed and say nothing about real stations.

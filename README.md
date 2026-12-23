@@ -75,7 +75,21 @@ docker compose --profile stream up    # live feed -> Redpanda -> Iceberg + Redis
 curl "localhost:8100/v1/risk?limit=10"
 ```
 
-Live collection started on 2026-12-21. The model's numbers on real stations will be added here once there are a few days of history.
+Live collection started on 2026-12-21.
+
+**First result, on about one day of live data** (trained 2026-12-23, to be refreshed on 2026-12-24 with more history). The model saw 314k check-ins from 647 stations. Collection ran about 14 of the 24 hours: GitHub delayed and skipped some of the 6-hourly scheduled runs.
+
+The test set is the last quarter of that day, 11:30 AM – 5:30 PM Pacific on Dec 22: 12,104 station-minutes, of which 180 (1.5%) ran out within 30 minutes.
+
+| On the test hours | Average precision | Precision@20 |
+|---|---|---|
+| **Model** | **0.245** | **0.228** |
+| Fewest bikes first | 0.153 | 0.188 |
+| Where the 30-min trend lands | 0.130 | 0.157 |
+
+- **Better than both rules:** of the 20 stations it flags at each moment, 23% really run out, against 19% for "fewest bikes first".
+- **Overconfident at the top:** its predictions above 0.4 come true about half as often as it says. That's expected with one day of training data; a calibration step is the next change.
+- **Small test set:** 180 positives in one afternoon. These numbers will move.
 
 ## Results on real data
 
