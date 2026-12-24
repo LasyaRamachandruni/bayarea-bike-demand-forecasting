@@ -75,6 +75,11 @@ Kafka, Iceberg and Redis all run inside a GitHub Actions job (`collect-live`). A
 ## Status
 
 - **Done:** the pipeline, the tests (exactly once against Redpanda included) and the live smoke test in CI.
-- **First result (2026-12-23, ~1 day of data):** average precision 0.245 against 0.153 for "fewest bikes first", and precision@20 0.228 against 0.188, on 180 positives in one afternoon. Full table in the README. A refresh with ~3 days of data follows on 2026-12-24.
-- **Gaps:** GitHub's scheduler skipped some 6-hourly collection runs, so about 14 of the first 24 hours were collected. The coverage rules keep those gaps out of the labels.
+- **Result on 2.6 days of live data (2026-12-24):**
+  - average precision 0.126, against 0.033–0.037 for the two rules;
+  - precision@20 0.054, against 0.049 for "fewest bikes first";
+  - 207 run-outs in a test set that is mostly night;
+  - probabilities about 2× too high. Full table in the README.
+- **Next:** calibrate on a held-out day, and evaluate busy hours separately.
+- **Collection gaps:** GitHub runs the scheduled jobs late, so about 4 of every 6 hours are collected. The coverage rules keep the gaps out of the labels.
 - The numbers in tests and in `bikestream simulate` come from a simulated feed and say nothing about real stations.

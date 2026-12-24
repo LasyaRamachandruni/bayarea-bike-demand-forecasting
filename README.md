@@ -77,19 +77,20 @@ curl "localhost:8100/v1/risk?limit=10"
 
 Live collection started on 2026-12-21.
 
-**First result, on about one day of live data** (trained 2026-12-23, to be refreshed on 2026-12-24 with more history). The model saw 314k check-ins from 647 stations. Collection ran about 14 of the 24 hours: GitHub delayed and skipped some of the 6-hourly scheduled runs.
+**Result on 2.6 days of live data** (trained 2026-12-24). The model learned from 926k check-ins from 647 stations, collected Dec 21–24, 2026. GitHub runs the 6-hourly collection jobs late, so about 4 of every 6 hours are collected. The coverage rules keep the gaps out of the labels.
 
-The test set is the last quarter of that day, 11:30 AM – 5:30 PM Pacific on Dec 22: 12,104 station-minutes, of which 180 (1.5%) ran out within 30 minutes.
+The test set is the last quarter of the period, 5:15 PM Dec 23 – 9:10 AM Dec 24 Pacific: 64,995 station-minutes, of which 207 (0.3%) ran out within 30 minutes. It is mostly night and a holiday-week morning, so run-outs are rare.
 
 | On the test hours | Average precision | Precision@20 |
 |---|---|---|
-| **Model** | **0.245** | **0.228** |
-| Fewest bikes first | 0.153 | 0.188 |
-| Where the 30-min trend lands | 0.130 | 0.157 |
+| **Model** | **0.126** | **0.054** |
+| Fewest bikes first | 0.033 | 0.049 |
+| Where the 30-min trend lands | 0.037 | 0.042 |
 
-- **Better than both rules:** of the 20 stations it flags at each moment, 23% really run out, against 19% for "fewest bikes first".
-- **Overconfident at the top:** its predictions above 0.4 come true about half as often as it says. That's expected with one day of training data; a calibration step is the next change.
-- **Small test set:** 180 positives in one afternoon. These numbers will move.
+- **Ranking:** the model's average precision is 3.8× the best rule's.
+- **Top of the list:** precision@20 is barely ahead of "fewest bikes first". Overnight, far fewer than 20 stations run out in any 30 minutes, so every method's top 20 is mostly false alarms.
+- **Calibration:** above 0.1, the model's probabilities are about twice the real rate. A calibration step on a held-out day is the next change.
+- **Compared with the first result:** on one day of data, tested on a weekday afternoon, average precision was 0.245 against 0.153 for the best rule. The numbers move with the hours tested; a test set with several busy afternoons needs more days of collection.
 
 ## Results on real data
 
