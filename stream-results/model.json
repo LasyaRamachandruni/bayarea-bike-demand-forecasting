@@ -1,0 +1,113 @@
+{
+  "trained_at": "2026-12-25T19:29:43+00:00",
+  "data": {
+    "events": 1299775,
+    "stations": 660,
+    "examples": 312607,
+    "first": "2026-12-22 01:40:00+00:00",
+    "last": "2026-12-25 18:05:00+00:00",
+    "test_from": "2026-12-24 19:58:45+00:00",
+    "train_examples": 229078,
+    "test_examples": 83529,
+    "positive_rate_test": 0.0013767673502615859
+  },
+  "best_iteration": 33,
+  "metrics": {
+    "model": {
+      "average_precision": 0.07251534509289377,
+      "precision_at_20": 0.025686764181234393,
+      "roc_auc": 0.9250890008037437,
+      "brier": 0.0016647409457786156
+    },
+    "rule_fewest_bikes": {
+      "average_precision": 0.016674756454744942,
+      "precision_at_20": 0.015340706386014985,
+      "roc_auc": 0.9031772896010576
+    },
+    "trend_30min": {
+      "average_precision": 0.02575718693755094,
+      "precision_at_20": 0.01890831252229754,
+      "roc_auc": 0.9018999000272084
+    },
+    "rule_2_or_fewer_bikes": {
+      "precision": 0.011918404767361907,
+      "recall": 0.9043478260869565
+    },
+    "model_at_0_5": {
+      "precision": null,
+      "recall": 0.0
+    }
+  },
+  "calibration": [
+    {
+      "bin": "(-0.001, 0.1]",
+      "predicted": 0.003,
+      "actual": 0.001,
+      "n": 82513
+    },
+    {
+      "bin": "(0.1, 0.2]",
+      "predicted": 0.137,
+      "actual": 0.022,
+      "n": 693
+    },
+    {
+      "bin": "(0.2, 0.4]",
+      "predicted": 0.276,
+      "actual": 0.058,
+      "n": 311
+    },
+    {
+      "bin": "(0.4, 0.6]",
+      "predicted": 0.416,
+      "actual": 0.417,
+      "n": 12
+    }
+  ],
+  "importance": {
+    "fill": 0.3337,
+    "station_code": 0.2002,
+    "min_bikes_60": 0.1678,
+    "changes_60": 0.0792,
+    "minute_of_day": 0.0642,
+    "bikes": 0.0352,
+    "minutes_since_change": 0.0351,
+    "day_of_week": 0.0148,
+    "max_bikes_60": 0.0141,
+    "ebikes": 0.0125,
+    "docks": 0.0117,
+    "hour": 0.0099,
+    "d_bikes_60": 0.0092,
+    "capacity": 0.0089,
+    "d_bikes_30": 0.0027,
+    "d_bikes_15": 0.0004,
+    "d_bikes_5": 0.0003,
+    "coverage_60": 0.0001,
+    "renting": 0.0,
+    "is_weekend": 0.0
+  },
+  "features": [
+    "bikes",
+    "ebikes",
+    "docks",
+    "capacity",
+    "fill",
+    "renting",
+    "d_bikes_5",
+    "d_bikes_15",
+    "d_bikes_30",
+    "d_bikes_60",
+    "min_bikes_60",
+    "max_bikes_60",
+    "changes_60",
+    "minutes_since_change",
+    "coverage_60",
+    "hour",
+    "minute_of_day",
+    "day_of_week",
+    "is_weekend",
+    "station_code"
+  ],
+  "horizon_minutes": 30,
+  "train_seconds": 11.2
+}

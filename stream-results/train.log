@@ -1,0 +1,40 @@
+examples 312,607 (0.1% positive in test) | model AP 0.073, P@20 0.026 | fewest-bikes AP 0.017 | trend AP 0.026
+{
+  "data": {
+    "events": 1299775,
+    "stations": 660,
+    "examples": 312607,
+    "first": "2026-12-22 01:40:00+00:00",
+    "last": "2026-12-25 18:05:00+00:00",
+    "test_from": "2026-12-24 19:58:45+00:00",
+    "train_examples": 229078,
+    "test_examples": 83529,
+    "positive_rate_test": 0.0013767673502615859
+  },
+  "metrics": {
+    "model": {
+      "average_precision": 0.07251534509289377,
+      "precision_at_20": 0.025686764181234393,
+      "roc_auc": 0.9250890008037437,
+      "brier": 0.0016647409457786156
+    },
+    "rule_fewest_bikes": {
+      "average_precision": 0.016674756454744942,
+      "precision_at_20": 0.015340706386014985,
+      "roc_auc": 0.9031772896010576
+    },
+    "trend_30min": {
+      "average_precision": 0.02575718693755094,
+      "precision_at_20": 0.01890831252229754,
+      "roc_auc": 0.9018999000272084
+    },
+    "rule_2_or_fewer_bikes": {
+      "precision": 0.011918404767361907,
+      "recall": 0.9043478260869565
+    },
+    "model_at_0_5": {
+      "precision": null,
+      "recall": 0.0
+    }
+  }
+}
