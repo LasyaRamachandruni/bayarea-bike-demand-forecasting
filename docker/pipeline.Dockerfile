@@ -3,7 +3,7 @@
 #   docker build -f docker/pipeline.Dockerfile -t bike-demand .
 #   docker run --rm -v "$PWD/data:/data" bike-demand bikedemand run
 #   docker run --rm -v "$PWD/data:/data" -p 8000:8000 -e BUNDLE_DIR=/data/serving bike-demand
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 BIKEDEMAND_HOME=/data
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
