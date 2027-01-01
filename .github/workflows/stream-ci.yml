@@ -23,7 +23,7 @@ jobs:
             --kafka-addr 0.0.0.0:9092 --advertise-kafka-addr localhost:9092
           for i in $(seq 30); do docker exec redpanda rpk cluster health 2>/dev/null | grep -q 'Healthy:.*true' && break; sleep 2; done
           docker exec redpanda rpk cluster health
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
