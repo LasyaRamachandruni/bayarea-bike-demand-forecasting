@@ -6,14 +6,14 @@
 # The image is the deploy unit: one image = one code version + one model bundle.
 # To serve a different bundle without rebuilding, mount it: -v "$PWD/bundle:/bundle".
 
-FROM python:3.12-slim AS build
+FROM python:3.15-slim AS build
 WORKDIR /src
 COPY pyproject.toml ./
 COPY src/ src/
 # the app itself only; its dependencies come from the hashed lockfile below
 RUN pip wheel --no-cache-dir --no-deps --wheel-dir /wheels .
 
-FROM python:3.12-slim
+FROM python:3.15-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     BUNDLE_DIR=/bundle \
     # one OpenMP thread per worker: predictable latency, no oversubscription
